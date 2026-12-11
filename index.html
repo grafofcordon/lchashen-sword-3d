@@ -226,9 +226,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { HorizontalBlurShader } from 'three/addons/shaders/HorizontalBlurShader.js';
+import { VerticalBlurShader } from 'three/addons/shaders/VerticalBlurShader.js';
 
 const MV_URL = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js';
-const HDRI_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr';
+const HDRI_URL = 'assets/studio.hdr';   // Poly Haven "Studio Small 09" (CC0), shipped with the page
 const q = new URLSearchParams(location.search);
 const TURNTABLE = q.has('turntable');
 const $ = (s) => document.querySelector(s);
@@ -263,8 +270,8 @@ const bladeHalfWidth = (mmFromTip) => {           // same law as src/generate_sw
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: TURNTABLE });
 renderer.setPixelRatio(TURNTABLE ? 1 : Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
 renderer.localClippingEnabled = true;
 
 const scene = new THREE.Scene();
@@ -279,27 +286,40 @@ controls.maxDistance = 2.4;
 controls.rotateSpeed = 0.9;
 controls.zoomToCursor = true;
 
-// HDRI-style reflections: a procedural photo studio first (instant, offline:
-// dark room + softboxes, which is what makes polished metal read as metal),
-// then a Poly Haven studio HDRI (CC0) if reachable.
+// Image-based lighting: the studio HDRI that ships with the page
+// (assets/studio.hdr: two large softboxes in a dark room, which is what makes
+// polished bronze read as metal).  A procedural softbox studio is used until
+// it has loaded, or if ?hdri=0.
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(studioEnvironment(), 0.02).texture;
 scene.environmentIntensity = 1.0;
 let hdriLoaded = false;
-if (q.get('hdri') !== '0') {
-  new RGBELoader().loadAsync(HDRI_URL).then((tex) => {
+const hdriReady = q.get('hdri') === '0' ? Promise.resolve(false)
+  : new RGBELoader().loadAsync(HDRI_URL).then((tex) => {
     tex.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = pmrem.fromEquirectangular(tex).texture;
-    scene.environmentIntensity = 0.9;
-    tex.dispose(); hdriLoaded = true; renderPlacard();
-  }).catch(() => { /* stay on the procedural studio */ });
-}
+    scene.environmentIntensity = 1.0;
+    scene.environmentRotation.set(0, THREE.MathUtils.degToRad(-35), 0);
+    tex.dispose(); hdriLoaded = true; renderPlacard(); return true;
+  }).catch(() => false /* stay on the procedural studio */);
 
-// three-point studio lighting (warm key, cool fill, strong rim)
-const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(0.7, 0.8, 1.0);
-const fill = new THREE.DirectionalLight(0xc9d8ff, 0.55); fill.position.set(-0.9, 0.15, 0.6);
-const rim = new THREE.DirectionalLight(0xffd29a, 3.0); rim.position.set(-0.35, 0.7, -1.1);
+// museum spotlights on top of the HDRI: warm key from above, cool fill, rim
+const key = new THREE.DirectionalLight(0xfff4e6, 1.0); key.position.set(0.35, 1.0, 0.55);
+const fill = new THREE.DirectionalLight(0xc9d8ff, 0.3); fill.position.set(-0.9, 0.4, 0.6);
+const rim = new THREE.DirectionalLight(0xffe2bc, 1.4); rim.position.set(-0.4, 0.6, -1.0);
 scene.add(key, fill, rim);
+
+/* ------------------------------------------------------------------ */
+/* Post-processing: MSAA render -> subtle bloom on metal glints -> ACES */
+/* ------------------------------------------------------------------ */
+const composer = new EffectComposer(renderer,
+  new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.4, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const BLOOM_ON = q.get('bloom') !== '0';
+bloom.enabled = BLOOM_ON;
 
 function studioEnvironment() {
   const env = new THREE.Scene();
@@ -323,8 +343,8 @@ function studioEnvironment() {
 function museumBackdrop() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
   const g = c.getContext('2d');
-  const r = g.createRadialGradient(256, 430, 20, 256, 520, 720);
-  r.addColorStop(0, '#3a2c1d'); r.addColorStop(0.35, '#1d160f'); r.addColorStop(1, '#050403');
+  const r = g.createRadialGradient(256, 470, 20, 256, 520, 720);
+  r.addColorStop(0, '#2c2218'); r.addColorStop(0.4, '#15100b'); r.addColorStop(1, '#040302');
   g.fillStyle = r; g.fillRect(0, 0, 512, 1024);
   // subtle grain so the gradient does not band in compressed video
   const img = g.getImageData(0, 0, 512, 1024);
@@ -430,9 +450,122 @@ function buildMould() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Slate display plinth with soft contact shadows                      */
+/* ------------------------------------------------------------------ */
+function slateTextures() {
+  // honed dark slate: cool charcoal with faint cleavage streaks and specks
+  // canvas x runs along the plinth (the texture is turned 90° below)
+  const W = 1024, H = 384, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1e2225'; g.fillRect(0, 0, W, H);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 260; i++) {                  // long soft cleavage streaks
+    const y = rnd() * H, a = 0.012 + rnd() * 0.03, w = 1 + rnd() * 5;
+    g.strokeStyle = rnd() < 0.5 ? `rgba(78,88,96,${a})` : `rgba(6,8,10,${a * 1.5})`;
+    g.lineWidth = w; g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x <= W; x += 32) g.lineTo(x, y + Math.sin(x * 0.01 + i) * 6 + (rnd() - 0.5) * 3);
+    g.stroke();
+  }
+  const img = g.getImageData(0, 0, W, H);
+  for (let i = 0; i < img.data.length; i += 4) {   // fine grain
+    const n = (rnd() - 0.5) * 10 + (rnd() < 0.002 ? 30 : 0);
+    img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n * 1.05;
+  }
+  g.putImageData(img, 0, 0);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8; map.center.set(0.5, 0.5); map.rotation = Math.PI / 2;   // grain along the plinth
+  // roughness: honed (0.55) with slightly glossier streaks
+  const r = document.createElement('canvas'); r.width = 512; r.height = 192;
+  const rg = r.getContext('2d'); rg.fillStyle = 'rgb(150,150,150)'; rg.fillRect(0, 0, 512, 192);
+  for (let i = 0; i < 90; i++) {
+    rg.fillStyle = `rgba(128,128,128,${0.1 + rnd() * 0.15})`;
+    rg.fillRect(0, rnd() * 192, 512, 1 + rnd() * 3);
+  }
+  const rough = new THREE.CanvasTexture(r); rough.center.set(0.5, 0.5); rough.rotation = Math.PI / 2;
+  return { map, rough };
+}
+function buildPlinth() {
+  const { map, rough } = slateTextures();
+  const m = new THREE.Mesh(new RoundedBoxGeometry(PLINTH.w, PLINTH.h, PLINTH.l, 4, 0.004),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map, roughnessMap: rough, roughness: 1, metalness: 0,
+      envMapIntensity: 0.35 }));
+  m.position.y = plinthTop - PLINTH.h / 2;
+  m.name = 'plinth';
+  return m;
+}
+// Contact shadow (after three.js' webgl_shadow_contact example): an
+// orthographic camera looks up from the slate, renders the sword's depth as
+// darkness and the result is blurred twice and laid on the slate.  It is
+// re-rendered only when what stands on the plinth changes.
+function buildContactShadow() {
+  const W = PLINTH.w - 0.012, L = PLINTH.l - 0.012, HEIGHT = 0.07;
+  const group = new THREE.Group(); group.position.y = plinthTop + 0.0004;
+  const rt = new THREE.WebGLRenderTarget(256, 512); rt.texture.generateMipmaps = false;
+  const rtBlur = new THREE.WebGLRenderTarget(256, 512); rtBlur.texture.generateMipmaps = false;
+  const geo = new THREE.PlaneGeometry(W, L).rotateX(Math.PI / 2);
+  const plane = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    map: rt.texture, opacity: 1.0, transparent: true, depthWrite: false }));
+  plane.renderOrder = 1; plane.scale.y = -1; group.add(plane);
+  const blurPlane = new THREE.Mesh(geo); blurPlane.visible = false; group.add(blurPlane);
+  const cam = new THREE.OrthographicCamera(-W / 2, W / 2, L / 2, -L / 2, 0, HEIGHT);
+  cam.rotation.x = Math.PI / 2; group.add(cam);
+  const depth = new THREE.MeshDepthMaterial();
+  depth.userData.darkness = { value: 2.0 };
+  depth.onBeforeCompile = (sh) => {
+    sh.uniforms.darkness = depth.userData.darkness;
+    sh.fragmentShader = 'uniform float darkness;\n' + sh.fragmentShader.replace(
+      'gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );',
+      'gl_FragColor = vec4( vec3( 0.0 ), pow( 1.0 - fragCoordZ, 2.2 ) * darkness );');
+  };
+  depth.depthTest = false; depth.depthWrite = false;
+  const hBlur = new THREE.ShaderMaterial(HorizontalBlurShader); hBlur.depthTest = false;
+  const vBlur = new THREE.ShaderMaterial(VerticalBlurShader); vBlur.depthTest = false;
+  const blur = (amount) => {
+    blurPlane.visible = true;
+    blurPlane.material = hBlur; hBlur.uniforms.tDiffuse.value = rt.texture; hBlur.uniforms.h.value = amount / 256;
+    renderer.setRenderTarget(rtBlur); renderer.render(blurPlane, cam);
+    blurPlane.material = vBlur; vBlur.uniforms.tDiffuse.value = rtBlur.texture; vBlur.uniforms.v.value = amount / 512;
+    renderer.setRenderTarget(rt); renderer.render(blurPlane, cam);
+    blurPlane.visible = false;
+  };
+  let dirty = true;
+  return {
+    group, depth,
+    invalidate() { dirty = true; },
+    update() {
+      if (!dirty) return;
+      dirty = false;
+      const bg = scene.background, alpha = renderer.getClearAlpha();
+      scene.background = null; plinth.visible = false; plane.visible = false;
+      scene.overrideMaterial = depth; renderer.setClearAlpha(0);
+      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+      scene.overrideMaterial = null;
+      blur(2.2); blur(0.9);
+      renderer.setRenderTarget(null); renderer.setClearAlpha(alpha);
+      scene.background = bg; plinth.visible = true; plane.visible = true;
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Model loading                                                       */
 /* ------------------------------------------------------------------ */
-const root = new THREE.Group(); scene.add(root);
+// display  (scene child; yaws the whole exhibit: plinth + sword)
+//   ├─ plinth  dark slate display surface + contact shadow
+//   └─ lay     lays the sword on its back (blade face up), resting on the
+//      │       pommel rim and the point like a real object on a plinth
+//      └─ root  sword frame: metres, Y = blade axis, origin at the guard crown
+const display = new THREE.Group(); scene.add(display);
+const lay = new THREE.Group(); display.add(lay);
+const root = new THREE.Group(); lay.add(root);
+const TILT = THREE.MathUtils.degToRad(2.0);     // rests on pommel rim + point
+lay.rotation.set(-Math.PI / 2 - TILT, 0, 0);
+lay.position.set(0, 0, -0.17 * Math.cos(TILT));  // centre the sword on the plinth
+const PLINTH = { w: 0.26, l: 0.70, h: 0.032 };   // display-frame X, Z, Y (m)
+const plinthTop = 0;
+const plinth = buildPlinth(); display.add(plinth);
+const contact = buildContactShadow(); display.add(contact.group);
+
 const gating = buildGating(); root.add(gating);
 const mould = buildMould(); root.add(mould);
 const loader = new GLTFLoader();
@@ -454,7 +587,10 @@ function loadSubtype(st) {
       for (const [name, mesh, cap] of [['bronze', bronze, MAT.capBronze], ['wood', wood, MAT.capWood]]) {
         if (!mesh) continue;
         parts.finished[name] = mesh.material;
-        mesh.material.envMapIntensity = name === 'bronze' ? 1.15 : 0.6;
+        mesh.material.envMapIntensity = name === 'bronze' ? 1.0 : 0.7;
+        for (const k of ['map', 'metalnessMap', 'normalMap']) {       // crisp at grazing angles
+          if (mesh.material[k]) mesh.material[k].anisotropy = renderer.capabilities.getMaxAnisotropy();
+        }
         const c = new THREE.Mesh(mesh.geometry, cap); c.visible = false; c.renderOrder = -1;
         mesh.add(c); parts.caps.push(c);
       }
@@ -489,11 +625,45 @@ function applyLook() {
 
   const sec = state.preset === 'section';
   const planes = sec ? [sectionPlane] : [];
+  contact.depth.clippingPlanes = planes;
   const all = [finished.bronze, finished.wood, ...Object.values(MAT)].filter(Boolean);
   for (const m of all) { m.clippingPlanes = planes; m.needsUpdate = true; }
   for (const c of caps) c.visible = sec && mode === 'solid';
   $('#section-ui').hidden = !sec || TURNTABLE;
+  settleOnPlinth();
   renderStageCaption();
+}
+
+// Rest whatever is on show (sword, or wax + sprues + mould) on the slate.
+let liftY = 0;
+function settleOnPlinth() {
+  lay.position.y = 0; display.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(display.matrixWorld).invert();
+  const box = new THREE.Box3(), tmp = new THREE.Box3();
+  root.traverseVisible((o) => {
+    if (!o.isMesh || o.material === MAT.capBronze || o.material === MAT.capWood) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    tmp.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    box.union(tmp);
+  });
+  const y = box.isEmpty() ? 0 : plinthTop - box.min.y + 0.0003;
+  lay.position.y = y; display.updateMatrixWorld(true);
+  updateSectionPlane();
+  const dy = (y - liftY) * display.scale.y; liftY = y;
+  if (dy && !TURNTABLE) {           // keep the camera on its subject
+    camera.position.y += dy; controls.target.y += dy;
+    if (tween) { tween.to.pos.y += dy; tween.to.tgt.y += dy; }
+  }
+  contact.invalidate();
+}
+// The section plane lives in the sword's frame (y >= cut, hilt side kept);
+// clipping planes are world-space, so map it through the display transform.
+const localSection = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function updateSectionPlane() {
+  root.updateMatrixWorld(true);
+  localSection.constant = -yOf(state.sectionMM);
+  sectionPlane.copy(localSection).applyMatrix4(root.matrixWorld);
+  contact.invalidate();
 }
 
 const STAGES = {
@@ -539,33 +709,64 @@ function renderPlacard() {
     rows.push(['Oak inlays', `${s.wood_mass_g.toFixed(1)} g`]);
     rows.push(['Balance point', `${s.balance_below_guard_mm.toFixed(0)} mm below the guard`]);
   }
-  rows.push(['Lighting', hdriLoaded ? 'Studio HDRI (Poly Haven, CC0) + 3-point' : 'Softbox studio + 3-point']);
+  rows.push(['Lighting', hdriLoaded ? 'Studio HDRI (Poly Haven “Studio Small 09”, CC0) + spots' : 'Softbox studio + spots']);
   $('#pl-specs').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 }
 
 /* ------------------------------------------------------------------ */
 /* Camera presets with eased transitions                               */
 /* ------------------------------------------------------------------ */
+// Landscape screens show the sword lying across the plinth (pommel left);
+// portrait phones turn the plinth so the sword runs up the screen, seen from
+// high above, as if looking down into a vitrine.
+const isPortrait = () => camera.aspect < 0.9;
+const placardOpen = () => !TURNTABLE && !mobile.matches && !$('#placard').classList.contains('collapsed');
+function orientDisplay() {
+  const yaw = isPortrait() ? 0 : Math.PI / 2;
+  if (display.rotation.y === yaw) return false;
+  display.rotation.y = yaw; display.updateMatrixWorld(true); updateSectionPlane();
+  return true;
+}
+const W = (x, y, z) => root.localToWorld(new THREE.Vector3(x, y, z));
+const orbit = (tgt, dist, elDeg, azDeg) => {
+  const el = THREE.MathUtils.degToRad(elDeg), az = THREE.MathUtils.degToRad(azDeg);
+  return tgt.clone().add(new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(dist));
+};
 function presetPose(name) {
-  const y = yOf(state.sectionMM);
+  root.updateMatrixWorld(true);
+  const portrait = isPortrait(), y = yOf(state.sectionMM);
+  const fov = THREE.MathUtils.degToRad(camera.fov), tanH = Math.tan(fov / 2), aspect = camera.aspect;
+  let tgt, pos;
   switch (name) {
-    case 'guard': return { pos: [0.1, 0.02, 0.21], tgt: [0, -0.02, 0] };
+    case 'guard': tgt = W(0, -0.015, 0); pos = orbit(tgt, portrait ? 0.27 : 0.2, portrait ? 52 : 38, portrait ? 18 : 28); break;
     case 'section': {
-      const k = camera.aspect < 0.8 ? 1.9 : 1;          // back off on portrait phones
-      return { pos: [0.05 * k, y - 0.075 * k, 0.095 * k], tgt: [0, y + 0.01 * k, 0] };
+      // look at the cut face from the point side (the blade below the cut is clipped away)
+      tgt = W(0, y + 0.008, 0);
+      pos = portrait ? orbit(tgt, 0.2, 36, 22) : orbit(tgt, 0.13, 30, 62);
+      break;
     }
-    case 'pommel': return { pos: [0.075, 0.14, 0.11], tgt: [0, 0.07, 0] };
+    case 'pommel': tgt = W(0, 0.07, 0); pos = portrait ? orbit(tgt, 0.2, 40, -150) : orbit(tgt, 0.15, 34, -38); break;
     default: {
-      // frame the whole sword (plus the pouring cup in the casting stages),
-      // leaving room for the control dock on portrait phones
-      const aspect = camera.aspect, fov = THREE.MathUtils.degToRad(camera.fov);
-      const portrait = aspect < 0.8, casting = state.stage === 'wax' || state.stage === 'mould' || state.stage === 'rough';
-      const h = (portrait ? 0.80 : 0.64) + (casting ? 0.06 : 0), w = 0.16;
-      const d = Math.max(h / 2 / Math.tan(fov / 2), w / 2 / (Math.tan(fov / 2) * aspect));
-      const ty = -0.175 + (casting ? 0.025 : 0) - (portrait ? 0.06 : 0);
-      return { pos: [d * 0.34, ty + 0.055, d * 0.94], tgt: [0, ty, 0] };
+      // frame the whole exhibit; leave room for the dock on portrait phones
+      const casting = state.stage === 'wax' || state.stage === 'mould' || state.stage === 'rough';
+      if (portrait) {
+        const el = 66, h = 0.74 + (casting ? 0.06 : 0), w = 0.30;
+        const d = Math.max(h * Math.sin(THREE.MathUtils.degToRad(el)) / 2 / tanH, w / 2 / (tanH * aspect));
+        tgt = new THREE.Vector3(0, plinthTop, 0.035);
+        pos = orbit(tgt, d, el, 0);
+      } else {
+        // the desktop placard covers the left of the screen: frame the
+        // exhibit in the free space to its right
+        const free = placardOpen() ? Math.max(0.5, (innerWidth - 380) / innerWidth) : 1;
+        const el = 52, w = 0.76 + (casting ? 0.04 : 0), h = 0.36;
+        const d = Math.max(w / 2 / (tanH * aspect * free), h / 2 / tanH);
+        const shift = (1 - free) * d * tanH * aspect;     // half of the hidden width
+        tgt = new THREE.Vector3(-shift, plinthTop + 0.004, 0.02);
+        pos = orbit(tgt, d, el, 0);
+      }
     }
   }
+  return { pos: pos.toArray(), tgt: tgt.toArray() };
 }
 let tween = null;
 function goPreset(name, instant = false) {
@@ -579,16 +780,16 @@ function goPreset(name, instant = false) {
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function setSection(mm) {
-  const dy = yOf(mm) - yOf(state.sectionMM);
+  const shift = W(0, yOf(mm), 0).sub(W(0, yOf(state.sectionMM), 0));
   state.sectionMM = mm;
-  sectionPlane.constant = -yOf(mm);          // keep y >= section (hilt side)
+  updateSectionPlane();                      // keep y >= section (hilt side)
   $('#sec-mm').textContent = mm;
   $('#sec-text').textContent = mm < 60
     ? 'Ogival thrusting point: the ribs converge as the blade narrows.'
     : 'Pronounced midrib flanked by two secondary ribs, with narrow fullers between them (p. 4, Fig. 4).';
   if (state.preset === 'section') {
-    if (tween) { tween.to.pos.y += dy; tween.to.tgt.y += dy; }       // retarget a running transition
-    else { camera.position.y += dy; controls.target.y += dy; controls.update(); }
+    if (tween) { tween.to.pos.add(shift); tween.to.tgt.add(shift); }   // retarget a running transition
+    else { camera.position.add(shift); controls.target.add(shift); controls.update(); }
   }
 }
 
@@ -630,7 +831,10 @@ bindSeg('#modes', 'mode', (m) => { state.mode = m; applyLook(); });
 $('#sec-range').addEventListener('input', (e) => setSection(+e.target.value));
 
 const placard = $('#placard'), infoBtn = $('#info-toggle');
-const setPlacard = (open) => { placard.classList.toggle('collapsed', !open); infoBtn.setAttribute('aria-expanded', String(open)); infoBtn.textContent = open ? '✕ Placard' : 'ⓘ Placard'; };
+const setPlacard = (open) => {
+  placard.classList.toggle('collapsed', !open); infoBtn.setAttribute('aria-expanded', String(open)); infoBtn.textContent = open ? '✕ Placard' : 'ⓘ Placard';
+  if (state.preset === 'full' && !isPortrait()) goPreset('full');
+};
 infoBtn.addEventListener('click', () => setPlacard(placard.classList.contains('collapsed')));
 setPlacard(!mobile.matches);
 mobile.addEventListener('change', (e) => setPlacard(!e.matches));
@@ -653,7 +857,8 @@ async function openAR() {
     alt: `Lchashen-type sword, subtype ${state.subtype}, at 1:1 scale`,
     ar: '', 'ar-modes': 'webxr scene-viewer quick-look', 'ar-scale': 'fixed', 'ar-placement': 'floor',
     'camera-controls': '', 'touch-action': 'pan-y', orientation: '0deg 90deg 0deg',   // lie flat on the desk
-    'shadow-intensity': '1', 'shadow-softness': '0.8', exposure: '1.05', 'environment-image': 'neutral',
+    'shadow-intensity': '1', 'shadow-softness': '0.8', exposure: '1.0', 'environment-image': 'assets/studio.hdr',
+    'tone-mapping': 'aces',
     'camera-orbit': '20deg 55deg auto', 'interaction-prompt': 'none',
   }).forEach(([k, v]) => mv.setAttribute(k, v));
   mv.innerHTML = '<button slot="ar-button" class="btn ar-go">Place on my desk</button>';
@@ -681,12 +886,22 @@ function resize() {
   let w = innerWidth, h = innerHeight;
   if (TURNTABLE) { w = +q.get('w') || 1080; h = +q.get('h') || 1350; document.documentElement.style.setProperty('--tt-h', h + 'px'); }
   renderer.setSize(w, h, !TURNTABLE);
+  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
   if (TURNTABLE) { canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; }
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  return TURNTABLE ? false : orientDisplay();
 }
-addEventListener('resize', () => { resize(); if (state.preset === 'full' && !tween) goPreset('full', true); });
+addEventListener('resize', () => {
+  const turned = resize();
+  if (turned) goPreset(state.preset, true);
+  else if (state.preset === 'full' && !tween) goPreset('full', true);
+});
 resize();
 
+function draw() {
+  contact.update();
+  composer.render();
+}
 function frame(now) {
   if (tween) {
     const t = Math.min((now - tween.t0) / tween.dur, 1), k = ease(t);
@@ -695,7 +910,7 @@ function frame(now) {
     if (t >= 1) tween = null;
   }
   controls.update();
-  renderer.render(scene, camera);
+  draw();
   requestAnimationFrame(frame);
 }
 
@@ -712,18 +927,20 @@ if (TURNTABLE) {
   document.body.classList.add('turntable');
   controls.enabled = false;
   camera.fov = 24; camera.updateProjectionMatrix();
-  window.__ready = showSubtype(state.subtype).then(() => {
-    // frame: sword centred between the title (top) and the caption (bottom)
-    const fov = THREE.MathUtils.degToRad(camera.fov), visH = 0.72;
-    const d = visH / 2 / Math.tan(fov / 2);
-    controls.target.set(0, -0.172, 0);
-    camera.position.set(0, -0.172 + d * Math.sin(THREE.MathUtils.degToRad(4)), d);
+  window.__ready = Promise.all([showSubtype(state.subtype), hdriReady]).then(() => {
+    // the plinth turns under a camera 36° above it; the exhibit's widest
+    // diagonal (~0.75 m) fits the frame between the title and the caption
+    const fov = THREE.MathUtils.degToRad(camera.fov);
+    const d = 0.78 / 2 / (Math.tan(fov / 2) * camera.aspect);
+    controls.target.set(0, plinthTop - 0.03, 0);
+    camera.position.copy(orbit(controls.target, d, 36, 0));
     camera.lookAt(controls.target);
     return true;
   });
   window.__frame = (i, n) => {
-    root.rotation.y = (2 * Math.PI * i) / n + THREE.MathUtils.degToRad(-30);
-    renderer.render(scene, camera);
+    display.rotation.y = (2 * Math.PI * i) / n + THREE.MathUtils.degToRad(60);
+    display.updateMatrixWorld(true);
+    draw();
     return true;
   };
 } else {

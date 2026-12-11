@@ -14,13 +14,15 @@ Interactive 3D reconstruction of the **Late Bronze Age Lchashen-type sword**
 
 | | |
 |---|---|
-| `index.html` | Zero-build Three.js viewer that also runs as a Telegram Mini App and on GitHub Pages. It has studio lighting with HDRI reflections, touch orbit and pinch zoom, camera presets (Full Sword, U-Shaped Guard, Cross-Section with a movable cut, Mushroom Pommel), switching between subtypes A, B and C, the four lost-wax casting stages, X-Ray and wireframe modes, an AR "View on Your Desk" mode, and a museum placard. |
-| `assets/lchashen_sword_{A,B,C}.glb` | Web-ready glTF models (3.6–4.6 MB each). Each has two PBR meshes: `bronze` (#B88A44, metallic 0.92, roughness 0.26) and `wood_inlay` (aged oak #3E2716, metallic 0, roughness 0.78). Units are metres, Y-up, true 52 cm scale. |
+| `index.html` | Zero-build Three.js viewer that also runs as a Telegram Mini App and on GitHub Pages. The sword lies on a dark slate museum plinth with soft contact shadows. It is lit by a bundled studio HDRI plus spotlights, rendered with ACES filmic tone mapping and a subtle bloom on metal glints. It also has touch orbit and pinch zoom, camera presets (Full Sword, U-Shaped Guard, Cross-Section with a movable cut, Mushroom Pommel), switching between subtypes A, B and C, the four lost-wax casting stages, X-Ray and wireframe modes, an AR "View on Your Desk" mode, and a museum placard. |
+| `assets/lchashen_sword_{A,B,C}.glb` | Web-ready glTF models (6.8–8.3 MB each) with embedded procedural PBR textures. `bronze` has a 2048² baseColor / metallicRoughness / normal atlas plus a per-vertex cavity term. `wood_inlay` has 1024² aged-oak baseColor / roughness / normal maps. Units are metres, Y-up, true 52 cm scale. |
+| `assets/studio.hdr` | Studio HDRI "Studio Small 09" from Poly Haven (CC0, 1k). It is bundled so reflections do not depend on an external host. |
 | `assets/turntable_360.mp4` | Seamless 10 s, 300-frame, 30 fps, 360° turntable for Telegram channels: H.264 High, yuv420p, 1080×1350. |
 | `assets/specs.json` | Dimensions, mass, balance and triangle counts for each subtype (read by the placard). |
 | `assets/preview.png` | Verification sheet: the model next to the paper's Fig. 4 at the same scale, plus cross-sections. |
 | `src/generate_sword.py` | Parametric CAD generator (build123d / OpenCascade) that writes STL and STEP files, the preview sheet and mass properties. |
-| `src/export_web.py` | Exports the GLBs. Normals are evaluated on the exact B-rep surfaces, so shading is clean. |
+| `src/export_web.py` | Exports the GLBs. Normals are evaluated on the exact B-rep surfaces, so shading is clean. It also maps UVs into the texture atlas, bakes the cavity term and writes the textured GLB. |
+| `src/textures.py` | Procedural texture generator (numpy / scipy / Pillow), seeded so the output is reproducible. |
 | `src/render_turntable.cjs` | Renders the turntable video with headless Chromium and ffmpeg. |
 
 ## The model
@@ -39,6 +41,24 @@ estimates.
 
 \* Tin-bronze 8–12 % Sn at 8.8 g/cm³. Values are integrated over the closed (watertight) mesh.
 The guard reference point is the crown of the U-recess.
+
+### Surface finish
+
+The bronze atlas is not a tiling material. Each texel corresponds to a known point on the sword, so the finish
+follows the same analytic profile that builds the CAD model:
+
+* **Cast surface:** micro-pitting, densest in the recesses and mostly polished away on the flats.
+* **Polish:** fine longitudinal polishing scratches along the blade.
+* **Cutting bevels:** smoother, almost mirror-like roughness, with faint hammer facets from cold hammering.
+* **Ornament:** punched herringbone along the fullers.
+* **Patina:** darker oxidised bronze (#4A3B24) in the fullers, the herringbone punches, the walls of the U-shaped recess and every crevice of the hilt.
+* **Burnish:** warm burnished tin-bronze (#CFA052) on the midrib, secondary ribs, cutting edges, collar, grip ribs and pommel rim.
+
+Each triangle is projected along the axis its normal is closest to: the broad faces, the sides, and the faces
+toward the pommel and the point. Each direction has its own band of the atlas, so nothing smears on the curved
+hilt.
+
+The oak inlays use dark aged oak (#3A2312) with growth rings, open pores and medullary-ray flecks.
 
 The lost-wax stages in the viewer follow the paper's description (pp. 9–11): the wax model with its
 gating system, the clay investment shell (40 % clay, 50 % quartz sand, 10 % ash) poured from the pommel end,
@@ -60,10 +80,10 @@ and give it the HTTPS Pages URL. The page calls `Telegram.WebApp.ready()` and `e
 vertical swipe-to-close so that one-finger orbiting works, and matches the header colour. Telegram's in-app
 browser cannot start AR, so the AR dialog offers *Open in browser*, which deep-links to `?ar=A|B|C`.
 
-**AR:** `<model-viewer>` loads on demand and places the sword lying flat at true scale. It uses WebXR or Scene Viewer
+**AR:** `<model-viewer>` loads on demand and places the sword lying flat at true scale, lit by the same studio HDRI. It uses WebXR or Scene Viewer
 on ARCore Android phones and Quick Look on iOS (model-viewer generates the USDZ from the GLB).
 
-URL parameters: `?subtype=B`, `?ar=C`, `?hdri=0` (skip the Poly Haven HDRI and use the built-in softbox studio).
+URL parameters: `?subtype=B`, `?ar=C`, `?hdri=0` (use the procedural softbox studio instead of `assets/studio.hdr`), `?bloom=0`.
 
 ## Rebuild the assets
 
@@ -90,7 +110,7 @@ node src/render_turntable.cjs
 The first command writes STL files into `output/` (git-ignored) and refreshes `assets/preview.png`. The second
 writes the GLBs and `assets/specs.json`. The last renders `assets/turntable_360.mp4` and needs ffmpeg.
 
-The video renderer also accepts `--subtype C`, `--width 1080 --height 1920`, `--frames`, `--gpu`, `--hdri` and
+The video renderer also accepts `--subtype C`, `--width 1080 --height 1920`, `--frames`, `--gpu`, `--no-hdri` and
 `--offline-modules ./node_modules` (serve three.js locally instead of from the CDN).
 
 `generate_sword.py` can also make printable parts: `--split` cuts the sword into bed-sized pieces with pin holes.
@@ -101,5 +121,5 @@ The video renderer also accepts `--subtype C`, `--width 1080 --height 1920`, `--
   Burial I, HMA 2007/2; Vardanyan 2023) are from Semyan et al. 2026, *Open Archaeology*, published under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 * The 3D model is an independent parametric reconstruction. It was not produced or endorsed by the authors.
-* Optional studio HDRI: [Poly Haven](https://polyhaven.com) (CC0). Libraries: three.js, model-viewer,
-  build123d / OpenCascade, trimesh.
+* Studio HDRI `assets/studio.hdr`: "Studio Small 09" from [Poly Haven](https://polyhaven.com/a/studio_small_09) (CC0).
+* Libraries: three.js, model-viewer, build123d / OpenCascade, trimesh, numpy / scipy / Pillow.

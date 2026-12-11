@@ -12,6 +12,7 @@
  *   node src/render_turntable.cjs                       # 300 frames, 1080x1350, subtype A
  *   node src/render_turntable.cjs --subtype C --width 1080 --height 1920
  *   node src/render_turntable.cjs --offline-modules ./node_modules   # no CDN access
+ *   node src/render_turntable.cjs --no-hdri          # procedural softbox studio instead of assets/studio.hdr
  *
  * Requires: playwright (npm i playwright && npx playwright install chromium), ffmpeg.
  */
@@ -34,13 +35,13 @@ const opt = {
   height: +(args.height || 1350),
   crf: +(args.crf || 17),
   out: path.resolve(args.out || path.join(ROOT, 'assets', 'turntable_360.mp4')),
-  hdri: !!args.hdri,                     // default: offline softbox studio (deterministic)
+  hdri: !args['no-hdri'],                // default: assets/studio.hdr (ships with the page)
   gpu: !!args.gpu,                       // default: SwiftShader (works on any server)
   offlineModules: args['offline-modules'] ? path.resolve(args['offline-modules']) : null,
 };
 
 const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json',
-  '.glb': 'model/gltf-binary', '.png': 'image/png', '.mp4': 'video/mp4' };
+  '.glb': 'model/gltf-binary', '.png': 'image/png', '.mp4': 'video/mp4', '.hdr': 'application/octet-stream' };
 
 function serve() {
   return new Promise((resolve) => {
