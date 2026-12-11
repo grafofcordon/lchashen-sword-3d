@@ -1,0 +1,7 @@
+# generated print/CAD files (large; rebuild with src/generate_sword.py)
+output/
+*.stl
+*.step
+__pycache__/
+node_modules/
+.DS_Store

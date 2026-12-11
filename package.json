@@ -1,0 +1,12 @@
+{
+  "name": "lchashen-sword-3d",
+  "private": true,
+  "description": "Tooling for the Lchashen-type sword viewer (turntable video renderer). The viewer itself needs no build.",
+  "scripts": {
+    "serve": "python3 -m http.server 8000",
+    "turntable": "node src/render_turntable.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
