@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Lchashen-type Sword · Late Bronze Age · Interactive 3D</title>
+<meta name="description" content="Interactive 3D reconstruction of a Late Bronze Age Lchashen-type tin-bronze sword (Armenia, 15th–13th c. BCE): subtypes A–C, lost-wax casting stages, cross-sections and AR.">
+<meta name="theme-color" content="#0d0a07">
+<meta property="og:title" content="Lchashen-type Sword · Interactive 3D">
+<meta property="og:description" content="Late Bronze Age tin-bronze sword from Lchashen, Armenia: rotate it, slice it, see it in wax and place it on your desk in AR.">
+<meta property="og:image" content="assets/preview.png">
+
+<!-- Telegram Mini App bridge (harmless in a normal browser) -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+
+<style>
+  :root {
+    --bg: #0d0a07;
+    --panel: rgba(22, 17, 12, 0.78);
+    --line: rgba(214, 170, 98, 0.22);
+    --gold: #d6aa62;
+    --gold-hi: #f0cf8e;
+    --text: #efe6d8;
+    --muted: #a89a86;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+
+  .glass { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+  header { position: fixed; top: calc(10px + var(--safe-t)); left: 12px; right: 12px; display: flex;
+    align-items: center; gap: 12px; pointer-events: none; }
+  header .title { pointer-events: auto; padding: 8px 14px; }
+  header h1 { margin: 0; font: 600 15px/1.2 Georgia, "Times New Roman", serif; letter-spacing: .04em; color: var(--gold-hi); }
+  header h1 small { display: block; font: 11px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--muted); letter-spacing: .02em; }
+  header .spacer { flex: 1; }
+
+  .seg { display: inline-flex; padding: 3px; gap: 2px; pointer-events: auto; }
+  .seg button, .chip { appearance: none; border: 0; background: transparent; color: var(--text);
+    font: 500 13px/1 inherit; padding: 9px 12px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  .seg button:hover, .chip:hover { background: rgba(214,170,98,.10); }
+  .seg button[aria-pressed="true"], .chip[aria-pressed="true"] { background: linear-gradient(180deg, #e2b96f, #b88a44); color: #1b1309; font-weight: 650; }
+  .seg button:focus-visible, .chip:focus-visible, .btn:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 1px; }
+
+  #dock { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + var(--safe-b));
+    display: flex; gap: 8px; align-items: stretch; max-width: calc(100vw - 16px); overflow-x: auto;
+    scrollbar-width: none; padding: 2px; }
+  #dock::-webkit-scrollbar { display: none; }
+  .group { display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 7px; flex: 0 0 auto; }
+  .group > span { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding-left: 6px; }
+  .group .row { display: flex; gap: 2px; }
+  .btn { appearance: none; border: 1px solid rgba(240,207,142,.55); border-radius: 10px; padding: 9px 13px;
+    background: rgba(214,170,98,.16); color: var(--gold-hi); font: 600 13px/1 inherit; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: rgba(214,170,98,.28); }
+
+  #placard { position: fixed; left: 12px; top: calc(70px + var(--safe-t)); width: 340px; max-height: calc(100vh - 210px);
+    overflow-y: auto; padding: 14px 16px 12px; font-size: 12.5px; transition: opacity .25s, transform .25s; }
+  #placard.collapsed { opacity: 0; transform: translateX(-12px); pointer-events: none; }
+  #placard h2 { margin: 0 0 2px; font: 600 17px/1.25 Georgia, serif; color: var(--gold-hi); }
+  #placard .period { color: var(--muted); margin-bottom: 8px; }
+  #placard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 10px 0; }
+  #placard dt { color: var(--muted); }
+  #placard dd { margin: 0; font-variant-numeric: tabular-nums; }
+  #placard .ref { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  #placard .ref img { width: 34px; height: auto; border-radius: 3px; background: #fff; }
+  #placard .cite { font-size: 11.5px; color: #d9cdbb; }
+  #placard .cite a { color: var(--gold-hi); }
+  #placard .note { font-size: 10.5px; color: var(--muted); margin-top: 8px; }
+  .lic { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 10.5px; color: var(--gold); }
+
+  #info-toggle { position: fixed; left: 12px; top: calc(70px + var(--safe-t)); display: none; }
+
+  #stage-caption, #section-ui { position: fixed; right: 12px; top: calc(70px + var(--safe-t)); width: 300px; padding: 12px 14px; font-size: 12.5px; }
+  #stage-caption b, #section-ui b { color: var(--gold-hi); }
+  #section-ui { top: auto; bottom: calc(108px + var(--safe-b)); }
+  #section-ui input { width: 100%; accent-color: #d6aa62; margin: 8px 0 2px; }
+  [hidden] { display: none !important; }
+
+  #loading { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); padding: 12px 18px; color: var(--gold-hi); font-size: 13px; }
+
+  /* AR modal */
+  #ar-modal { position: fixed; inset: 0; background: rgba(5,4,3,.72); display: grid; place-items: center; z-index: 20; }
+  #ar-modal .card { width: min(560px, 94vw); height: min(720px, 88vh); display: flex; flex-direction: column; padding: 12px; gap: 8px; }
+  #ar-modal .top { display: flex; align-items: center; gap: 8px; }
+  #ar-modal h3 { margin: 0; flex: 1; font: 600 15px Georgia, serif; color: var(--gold-hi); }
+  #mv-host { min-height: 0; }
+  #ar-modal model-viewer { width: 100%; height: 100%; border-radius: 10px; background: radial-gradient(#2a2016, #0b0907); --poster-color: transparent; }
+  #ar-modal .ar-go { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
+  #ar-modal p { margin: 0; font-size: 12px; color: var(--muted); }
+
+  /* Turntable (video) mode: no UI except a museum caption */
+  body.turntable header, body.turntable #dock, body.turntable #placard, body.turntable #info-toggle,
+  body.turntable #stage-caption, body.turntable #section-ui, body.turntable #loading { display: none !important; }
+  #tt-caption { display: none; }
+  body.turntable #tt-caption { display: block; position: fixed; left: 0; right: 0; bottom: 0; padding: 0 6% 5.2%;
+    text-align: center; color: #d9cdbb; font: 400 calc(var(--tt-h) * 0.0135)/1.45 Georgia, serif; letter-spacing: .02em; }
+  body.turntable #tt-title { display: block; position: fixed; left: 0; right: 0; top: 0; padding-top: 5%; text-align: center; }
+  #tt-title { display: none; }
+  #tt-title .t1 { font: 600 calc(var(--tt-h) * 0.03)/1.1 Georgia, serif; letter-spacing: .16em; color: #f0cf8e; }
+  #tt-title .t2 { margin-top: .6em; font: 400 calc(var(--tt-h) * 0.0145)/1.3 Georgia, serif; letter-spacing: .12em; color: #a89a86; text-transform: uppercase; }
+  #tt-caption .rule { width: 18%; height: 1px; margin: 0 auto 1.1em; background: linear-gradient(90deg, transparent, #d6aa62, transparent); }
+
+  @media (max-width: 760px) {
+    header { flex-wrap: wrap; gap: 8px; }
+    header .title { padding: 6px 10px; }
+    header h1 { font-size: 13px; }
+    header h1 small { display: none; }
+    #info-toggle { display: inline-block; top: calc(62px + var(--safe-t)); left: 8px; padding: 7px 11px; font-size: 12px; z-index: 6; }
+    #placard { left: 8px; right: 8px; width: auto; top: calc(102px + var(--safe-t)); max-height: 56vh; z-index: 5; }
+    #stage-caption { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(118px + var(--safe-b)); font-size: 12px;
+      padding: 9px 12px; max-height: 24vh; overflow-y: auto; }
+    #section-ui { left: 8px; right: 8px; width: auto; bottom: calc(118px + var(--safe-b)); }
+    #dock { left: 8px; right: 8px; transform: none; justify-content: flex-start; }
+    .seg button, .chip { padding: 9px 10px; font-size: 12.5px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D view of the sword. Drag to rotate, pinch or scroll to zoom."></canvas>
+
+<header>
+  <div class="title glass">
+    <h1>Lchashen-type Sword <small>Late Bronze Age · Armenian Highland · 15th–13th c. BCE</small></h1>
+  </div>
+  <div class="spacer"></div>
+  <div class="seg glass" role="group" aria-label="Subtype" id="subtypes">
+    <button data-subtype="A" aria-pressed="true" title="U-shaped recess + relief ribs">Subtype A</button>
+    <button data-subtype="B" aria-pressed="false" title="Ornamented horizontal band">B</button>
+    <button data-subtype="C" aria-pressed="false" title="Raised borders + wooden inlay panels">C</button>
+  </div>
+</header>
+
+<aside id="placard" class="glass" aria-live="polite">
+  <h2 id="pl-title">Lchashen-type sword · Subtype A</h2>
+  <div class="period">Tin bronze (8–12 % Sn) with oak inlays · Lake Sevan, Armenia · c. 15th–13th century BCE</div>
+  <div id="pl-desc"></div>
+  <dl id="pl-specs"></dl>
+  <div class="ref">
+    <img src="assets/reference/figure4.png" alt="Photograph of the Burial I sword (paper Fig. 4)">
+    <div class="cite">
+      After <b>Semyan, I., Sargsyan, R., Soghomonyan, H., Chechushkov, I. &amp; Vardanyan, B. (2026)</b>.
+      Late Bronze Age Swords of the Lchashen-type: Typology, Technology, and Experimental Reconstruction of Use.
+      <i>Open Archaeology</i> 12(1): 20250093.
+      <a href="https://doi.org/10.1515/opar-2025-0093" target="_blank" rel="noopener">doi:10.1515/opar-2025-0093</a>
+      · <a class="lic" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+      <div class="note">Reference photo: Fig. 4, sword from Burial I (HMA 2007/2; Vardanyan 2023).
+        The 3D model is an independent parametric reconstruction from the published dimensions and drawings,
+        not produced or endorsed by the authors. Mass and balance are computed from the model.</div>
+    </div>
+  </div>
+</aside>
+<button id="info-toggle" class="btn" aria-controls="placard" aria-expanded="false">ⓘ Placard</button>
+
+<div id="stage-caption" class="glass" hidden></div>
+
+<div id="section-ui" class="glass" hidden>
+  <b>Cross-section</b> at <span id="sec-mm">230</span> mm from the tip
+  <input id="sec-range" type="range" min="15" max="425" step="1" value="230" aria-label="Section position along the blade (mm from tip)">
+  <div id="sec-text" style="color:var(--muted)">Pronounced midrib flanked by two secondary ribs, with narrow fullers between them (p. 4, Fig. 4).</div>
+</div>
+
+<nav id="dock" aria-label="Viewer controls">
+  <div class="group glass"><span>View</span>
+    <div class="row" id="presets">
+      <button class="chip" data-preset="full" aria-pressed="true">Full Sword</button>
+      <button class="chip" data-preset="guard" aria-pressed="false">U-Shaped Guard</button>
+      <button class="chip" data-preset="section" aria-pressed="false">Cross-Section</button>
+      <button class="chip" data-preset="pommel" aria-pressed="false">Mushroom Pommel</button>
+    </div>
+  </div>
+  <div class="group glass"><span>Lost-wax casting</span>
+    <div class="row" id="stages">
+      <button class="chip" data-stage="wax" aria-pressed="false">1 Wax</button>
+      <button class="chip" data-stage="mould" aria-pressed="false">2 Mould</button>
+      <button class="chip" data-stage="rough" aria-pressed="false">3 Raw cast</button>
+      <button class="chip" data-stage="finished" aria-pressed="true">4 Finished</button>
+    </div>
+  </div>
+  <div class="group glass"><span>Render</span>
+    <div class="row" id="modes">
+      <button class="chip" data-mode="solid" aria-pressed="true">Solid</button>
+      <button class="chip" data-mode="xray" aria-pressed="false">X-Ray</button>
+      <button class="chip" data-mode="wire" aria-pressed="false">Wire</button>
+    </div>
+  </div>
+  <div class="group glass"><span>Augmented reality</span>
+    <div class="row"><button class="btn" id="ar-open">View on Your Desk</button></div>
+  </div>
+</nav>
+
+<div id="loading" class="glass">Loading…</div>
+
+<div id="ar-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ar-h">
+  <div class="card glass">
+    <div class="top">
+      <h3 id="ar-h">View on your desk · true 1:1 scale (52 cm)</h3>
+      <button class="btn" id="ar-close" aria-label="Close">✕</button>
+    </div>
+    <div id="mv-host" style="position:relative;flex:1;display:flex"></div>
+    <p id="ar-note">Tap “Place on my desk” and point your phone at a flat surface. Uses WebXR / Scene Viewer on Android and Quick Look on iPhone/iPad.</p>
+  </div>
+</div>
+
+<div id="tt-title"><div class="t1">LCHASHEN-TYPE SWORD</div><div class="t2">Late Bronze Age · Armenia · 15th–13th c. BCE</div></div>
+<div id="tt-caption"><div class="rule"></div>
+  Tin bronze (8–12 % Sn) with oak inlays · L 52 cm · Subtype A, after the Burial I sword<br>
+  3D reconstruction after Semyan et al. 2026, <i>Open Archaeology</i> 12(1): 20250093 · CC BY 4.0
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+const MV_URL = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js';
+const HDRI_URL = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr';
+const q = new URLSearchParams(location.search);
+const TURNTABLE = q.has('turntable');
+const $ = (s) => document.querySelector(s);
+
+/* ------------------------------------------------------------------ */
+/* Telegram Mini App                                                   */
+/* ------------------------------------------------------------------ */
+const tg = window.Telegram?.WebApp;
+const IN_TELEGRAM = !!(tg && tg.initData);
+if (tg) {
+  tg.ready();
+  tg.expand();
+  if (tg.isVersionAtLeast?.('7.7')) tg.disableVerticalSwipes?.();   // keep swipes for orbiting
+  if (tg.isVersionAtLeast?.('6.1')) { tg.setHeaderColor?.('#0d0a07'); tg.setBackgroundColor?.('#0d0a07'); }
+}
+const haptic = () => { if (IN_TELEGRAM && tg.isVersionAtLeast?.('6.1')) tg.HapticFeedback?.selectionChanged(); };
+
+/* ------------------------------------------------------------------ */
+/* Sword geometry helpers (metres, Y-up, origin at the guard crown)    */
+/* ------------------------------------------------------------------ */
+const BLADE = 0.430, POMMEL_TOP = 0.090;
+const yOf = (mmFromTip) => (mmFromTip - 430) / 1000;
+const bladeHalfWidth = (mmFromTip) => {           // same law as src/generate_sword.py
+  let hw = 9.6 + 6.9 * Math.min(Math.max(mmFromTip / 430, 0), 1);
+  if (mmFromTip < 60) { const t = 1 - mmFromTip / 60; hw *= Math.pow(Math.max(1 - t * t, 0), 0.75); }
+  return hw / 1000;
+};
+
+/* ------------------------------------------------------------------ */
+/* Renderer, scene, studio lighting                                    */
+/* ------------------------------------------------------------------ */
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: TURNTABLE });
+renderer.setPixelRatio(TURNTABLE ? 1 : Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.localClippingEnabled = true;
+
+const scene = new THREE.Scene();
+scene.background = museumBackdrop();
+
+const camera = new THREE.PerspectiveCamera(32, 1, 0.005, 20);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 0.04;
+controls.maxDistance = 2.4;
+controls.rotateSpeed = 0.9;
+controls.zoomToCursor = true;
+
+// HDRI-style reflections: a procedural photo studio first (instant, offline:
+// dark room + softboxes, which is what makes polished metal read as metal),
+// then a Poly Haven studio HDRI (CC0) if reachable.
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(studioEnvironment(), 0.02).texture;
+scene.environmentIntensity = 1.0;
+let hdriLoaded = false;
+if (q.get('hdri') !== '0') {
+  new RGBELoader().loadAsync(HDRI_URL).then((tex) => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = pmrem.fromEquirectangular(tex).texture;
+    scene.environmentIntensity = 0.9;
+    tex.dispose(); hdriLoaded = true; renderPlacard();
+  }).catch(() => { /* stay on the procedural studio */ });
+}
+
+// three-point studio lighting (warm key, cool fill, strong rim)
+const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(0.7, 0.8, 1.0);
+const fill = new THREE.DirectionalLight(0xc9d8ff, 0.55); fill.position.set(-0.9, 0.15, 0.6);
+const rim = new THREE.DirectionalLight(0xffd29a, 3.0); rim.position.set(-0.35, 0.7, -1.1);
+scene.add(key, fill, rim);
+
+function studioEnvironment() {
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16),
+    new THREE.MeshBasicMaterial({ color: 0x0b0907, side: THREE.BackSide }));
+  env.add(room);
+  const box = (w, h, color, intensity, pos, look) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(...look); env.add(m);
+  };
+  box(5, 3, 0xfff1de, 5.0, [3, 4, 5], [0, 0, 0]);       // key softbox, front-right-top
+  box(1.2, 7, 0xdfe8ff, 2.2, [-6, 0.5, 2], [0, 0, 0]);  // fill strip, left
+  box(1.0, 7, 0xffdcae, 6.0, [-2, 1, -6], [0, 0, 0]);   // rim strip, behind
+  box(1.0, 7, 0xffe6c4, 3.5, [6, 0.5, -2], [0, 0, 0]);  // kicker strip, right-back
+  box(8, 8, 0xffffff, 1.2, [0, 9, 0], [0, 0, 0]);       // ceiling bounce
+  box(12, 12, 0x3a2a1a, 0.6, [0, -6, 0], [0, 0, 0]);    // warm floor bounce
+  return env;
+}
+
+function museumBackdrop() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(256, 430, 20, 256, 520, 720);
+  r.addColorStop(0, '#3a2c1d'); r.addColorStop(0.35, '#1d160f'); r.addColorStop(1, '#050403');
+  g.fillStyle = r; g.fillRect(0, 0, 512, 1024);
+  // subtle grain so the gradient does not band in compressed video
+  const img = g.getImageData(0, 0, 512, 1024);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (Math.random() - 0.5) * 6;
+    img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/* ------------------------------------------------------------------ */
+/* Materials for render modes and casting stages                       */
+/* ------------------------------------------------------------------ */
+function xray(color, strength = 1.25) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uStrength: { value: strength } },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV;
+      #include <clipping_planes_pars_vertex>
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal); vV = normalize(-mvPosition.xyz);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uStrength; varying vec3 vN; varying vec3 vV;
+      #include <clipping_planes_pars_fragment>
+      void main() {
+        #include <clipping_planes_fragment>
+        float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
+        gl_FragColor = vec4(uColor * (0.06 + f * uStrength), 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide, clipping: true,
+  });
+}
+const wire = (color, opacity) => new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity });
+
+const MAT = {
+  wax: new THREE.MeshPhysicalMaterial({ color: 0x2a8ca0, roughness: 0.42, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.35, sheen: 0.4, sheenColor: 0x6fd3e0 }),
+  waxSprue: new THREE.MeshPhysicalMaterial({ color: 0xd0679b, roughness: 0.45, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.4 }),
+  clay: new THREE.MeshStandardMaterial({ color: 0xa3613f, roughness: 0.97, metalness: 0, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+  rough: new THREE.MeshStandardMaterial({ color: 0x7a5630, roughness: 0.66, metalness: 0.82 }),
+  capBronze: new THREE.MeshBasicMaterial({ color: 0xf6d6a0, side: THREE.BackSide }),   // freshly cut metal
+  capWood: new THREE.MeshBasicMaterial({ color: 0x6a4524, side: THREE.BackSide }),
+  xBronze: xray(0xffb860), xWood: xray(0xff5a2a, 1.6), xSprue: xray(0xff6fb4, 0.9), xClay: xray(0xc77a4f, 0.5),
+  wBronze: wire(0xe0b06a, 0.32), wWood: wire(0xff7a3d, 0.7), wSprue: wire(0xff8fc4, 0.4), wClay: wire(0xc77a4f, 0.12),
+};
+
+/* ------------------------------------------------------------------ */
+/* Gating system (sprues, runner, vents) and the clay investment       */
+/* Schematic: poured from the pommel end so metal flows from thicker   */
+/* to thinner parts (paper p. 11).                                     */
+/* ------------------------------------------------------------------ */
+function rod(a, b, r0, r1 = r0) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const len = A.distanceTo(B);
+  const g = new THREE.CylinderGeometry(r1, r0, len, 20, 1);
+  const m = new THREE.Mesh(g);
+  m.position.copy(A).add(B).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+  return m;
+}
+function buildGating() {
+  const grp = new THREE.Group(); grp.name = 'gating';
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.009, 0.034, 32, 1, true));
+  cup.position.y = POMMEL_TOP + 0.014 + 0.017;
+  const cupBase = new THREE.Mesh(new THREE.CircleGeometry(0.009, 32)); cupBase.rotation.x = -Math.PI / 2; cupBase.position.y = POMMEL_TOP + 0.014;
+  grp.add(cup, cupBase, rod([0, POMMEL_TOP - 0.004, 0], [0, POMMEL_TOP + 0.016, 0], 0.0065));
+  const X = 0.046, yTop = POMMEL_TOP + 0.016, yBot = yOf(70);
+  grp.add(rod([0, yTop, 0], [X, yTop, 0], 0.0048));
+  grp.add(rod([X, yTop, 0], [X, yBot, 0], 0.0048, 0.0032));
+  const gate = (mm, xEnd) => grp.add(rod([X, yOf(mm), 0], [xEnd, yOf(mm), 0], 0.0026, 0.0019));
+  gate(470, 0.0095);                 // grip
+  gate(395, 0.0185);                 // arm of the U-guard
+  for (const mm of [290, 175, 70]) gate(mm, bladeHalfWidth(mm) - 0.0012);   // blade edge
+  // vents / risers on the opposite side
+  grp.add(rod([-0.016, yOf(380), 0], [-0.036, yOf(360), 0], 0.0016));
+  grp.add(rod([-0.036, yOf(360), 0], [-0.036, POMMEL_TOP + 0.03, 0], 0.0016));
+  grp.add(rod([-0.0115, yOf(30), 0], [-0.03, yOf(40), 0], 0.0014));
+  grp.add(rod([-0.03, yOf(40), 0], [-0.036, yOf(360), 0], 0.0014));
+  return grp;
+}
+function buildMould() {
+  // clay shell enveloping sword + gating tree: lathe profile, flattened in Z
+  const pts = [];
+  const margin = 0.011;
+  pts.push(new THREE.Vector2(0.0, yOf(-14)));
+  const runner = 0.046 + 0.0048;                    // the shell must contain the runner
+  for (let mm = 0; mm <= 530; mm += 10) {
+    const hw = mm < 70 ? THREE.MathUtils.lerp(0.012, runner, mm / 70) : runner;
+    pts.push(new THREE.Vector2(hw + margin, yOf(mm)));
+  }
+  pts.push(new THREE.Vector2(0.034, POMMEL_TOP + 0.048));   // lip around the pouring cup
+  pts.push(new THREE.Vector2(0.028, POMMEL_TOP + 0.052));
+  const g = new THREE.LatheGeometry(pts, 72);
+  const m = new THREE.Mesh(g, MAT.clay); m.name = 'mould';
+  m.scale.set(1, 1, 0.42);
+  return m;
+}
+
+/* ------------------------------------------------------------------ */
+/* Model loading                                                       */
+/* ------------------------------------------------------------------ */
+const root = new THREE.Group(); scene.add(root);
+const gating = buildGating(); root.add(gating);
+const mould = buildMould(); root.add(mould);
+const loader = new GLTFLoader();
+const cache = {};
+let current = null;       // { scene, bronze, wood, caps }
+let specs = null;
+
+fetch('assets/specs.json').then((r) => r.json()).then((j) => { specs = j; renderPlacard(); }).catch(() => {});
+
+function loadSubtype(st) {
+  if (!cache[st]) {
+    const el = $('#loading');
+    cache[st] = loader.loadAsync(`assets/lchashen_sword_${st}.glb`, (e) => {
+      if (e.total) el.textContent = `Loading subtype ${st}… ${Math.round(100 * e.loaded / e.total)} %`;
+    }).then((gltf) => {
+      const s = gltf.scene;
+      const bronze = s.getObjectByName('bronze'), wood = s.getObjectByName('wood_inlay');
+      const parts = { scene: s, bronze, wood, finished: {}, caps: [] };
+      for (const [name, mesh, cap] of [['bronze', bronze, MAT.capBronze], ['wood', wood, MAT.capWood]]) {
+        if (!mesh) continue;
+        parts.finished[name] = mesh.material;
+        mesh.material.envMapIntensity = name === 'bronze' ? 1.15 : 0.6;
+        const c = new THREE.Mesh(mesh.geometry, cap); c.visible = false; c.renderOrder = -1;
+        mesh.add(c); parts.caps.push(c);
+      }
+      return parts;
+    });
+  }
+  return cache[st];
+}
+
+/* ------------------------------------------------------------------ */
+/* State + look                                                        */
+/* ------------------------------------------------------------------ */
+const mobile = matchMedia('(max-width: 760px)');
+const state = { subtype: (q.get('subtype') || 'A').toUpperCase(), stage: 'finished', mode: 'solid', preset: 'full', sectionMM: 230 };
+if (!'ABC'.includes(state.subtype)) state.subtype = 'A';
+const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function applyLook() {
+  if (!current) return;
+  const { bronze, wood, finished, caps } = current;
+  const { stage, mode } = state;
+  const sprueSolid = stage === 'rough' ? MAT.rough : MAT.waxSprue;
+  const pick = (solid, x, w) => mode === 'xray' ? x : mode === 'wire' ? w : solid;
+
+  const bodySolid = { wax: MAT.wax, mould: MAT.wax, rough: MAT.rough, finished: finished.bronze }[stage];
+  bronze.material = pick(bodySolid, MAT.xBronze, MAT.wBronze);
+  if (wood) { wood.visible = stage === 'finished'; wood.material = pick(finished.wood, MAT.xWood, MAT.wWood); }
+  gating.visible = stage !== 'finished';
+  gating.traverse((o) => { if (o.isMesh) o.material = pick(sprueSolid, MAT.xSprue, MAT.wSprue); });
+  mould.visible = stage === 'mould';
+  mould.material = pick(MAT.clay, MAT.xClay, MAT.wClay);
+
+  const sec = state.preset === 'section';
+  const planes = sec ? [sectionPlane] : [];
+  const all = [finished.bronze, finished.wood, ...Object.values(MAT)].filter(Boolean);
+  for (const m of all) { m.clippingPlanes = planes; m.needsUpdate = true; }
+  for (const c of caps) c.visible = sec && mode === 'solid';
+  $('#section-ui').hidden = !sec || TURNTABLE;
+  renderStageCaption();
+}
+
+const STAGES = {
+  wax: ['1 · Wax model', 'Blade, transition zone, hilt and pommel modelled as one piece in modern casting wax: a central ridge along the blade axis, lateral planes, stiffening ribs and the crescent-shaped guard (pp. 10–11, Figs. 6–7). The gating system (pink) is attached to the model.'],
+  mould: ['2 · Investment mould', 'The wax is covered with a refractory clay shell of 40 % clay, 50 % quartz sand and 10 % ash (p. 9). The wax is melted out and tin-bronze (8–12 % Sn) is poured in from the pommel end, so metal flows from the thicker parts to the thinner ones (p. 11).'],
+  rough: ['3 · Raw casting', 'The mould is shattered and the sprues are still attached: seams, excess metal and minor miscasts become visible (p. 11, Fig. 8). The sprues are then cut off, and the casting is cleaned and straightened.'],
+  finished: ['4 · Finished weapon', 'Ground and polished, edges lightly hammer-hardened with bronze tools, and wooden inlays fitted into the hilt (pp. 9–11).'],
+};
+function renderStageCaption() {
+  const el = $('#stage-caption');
+  if (TURNTABLE || state.stage === 'finished') { el.hidden = true; stackBottomPanels(); return; }
+  const [h, t] = STAGES[state.stage];
+  el.innerHTML = `<b>Lost-wax casting · ${h}</b><br>${t}<br><span style="color:var(--muted);font-size:11px">The gating layout is schematic.</span>`;
+  el.hidden = false;
+  stackBottomPanels();
+}
+// On phones the casting caption and the section slider share the strip above
+// the dock: stack them when both are visible.
+function stackBottomPanels() {
+  const cap = $('#stage-caption'), sec = $('#section-ui');
+  sec.style.bottom = '';
+  if (mobile.matches && !cap.hidden && !sec.hidden) {
+    sec.style.bottom = `calc(${118 + cap.offsetHeight + 8}px + var(--safe-b))`;
+  }
+}
+
+const DESC = {
+  A: 'Subtype A: open U-shaped (semicircular) recess at the blade–hilt junction, two curved lateral arms framing the blade base, and a hilt articulated by longitudinal relief ribs. Proportions follow the Burial I sword.',
+  B: 'Subtype B: the hilt is likewise ribbed, but the junction with the blade is a widened horizontal band carrying geometric (zig-zag) relief ornament.',
+  C: 'Subtype C: a transitional form. The hilt has folded, raised borders framing panels for wooden inlays, and joins the blade through a U-shaped recess.',
+};
+function renderPlacard() {
+  const st = state.subtype;
+  $('#pl-title').textContent = `Lchashen-type sword · Subtype ${st}`;
+  $('#pl-desc').textContent = DESC[st];
+  const s = specs?.subtypes?.[st];
+  const rows = [
+    ['Total length', '520 mm'], ['Blade', '430 mm'], ['Hilt', '90 mm'],
+    ['Guard width', s ? `${s.max_width_mm.toFixed(0)} mm` : '45 mm'], ['Pommel', 'Ø 36 mm'],
+  ];
+  if (s) {
+    rows.push(['Bronze mass', `${s.bronze_mass_g.toFixed(0)} g <span style="color:var(--muted)">(8.8 g/cm³)</span>`]);
+    rows.push(['Oak inlays', `${s.wood_mass_g.toFixed(1)} g`]);
+    rows.push(['Balance point', `${s.balance_below_guard_mm.toFixed(0)} mm below the guard`]);
+  }
+  rows.push(['Lighting', hdriLoaded ? 'Studio HDRI (Poly Haven, CC0) + 3-point' : 'Softbox studio + 3-point']);
+  $('#pl-specs').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+
+/* ------------------------------------------------------------------ */
+/* Camera presets with eased transitions                               */
+/* ------------------------------------------------------------------ */
+function presetPose(name) {
+  const y = yOf(state.sectionMM);
+  switch (name) {
+    case 'guard': return { pos: [0.1, 0.02, 0.21], tgt: [0, -0.02, 0] };
+    case 'section': {
+      const k = camera.aspect < 0.8 ? 1.9 : 1;          // back off on portrait phones
+      return { pos: [0.05 * k, y - 0.075 * k, 0.095 * k], tgt: [0, y + 0.01 * k, 0] };
+    }
+    case 'pommel': return { pos: [0.075, 0.14, 0.11], tgt: [0, 0.07, 0] };
+    default: {
+      // frame the whole sword (plus the pouring cup in the casting stages),
+      // leaving room for the control dock on portrait phones
+      const aspect = camera.aspect, fov = THREE.MathUtils.degToRad(camera.fov);
+      const portrait = aspect < 0.8, casting = state.stage === 'wax' || state.stage === 'mould' || state.stage === 'rough';
+      const h = (portrait ? 0.80 : 0.64) + (casting ? 0.06 : 0), w = 0.16;
+      const d = Math.max(h / 2 / Math.tan(fov / 2), w / 2 / (Math.tan(fov / 2) * aspect));
+      const ty = -0.175 + (casting ? 0.025 : 0) - (portrait ? 0.06 : 0);
+      return { pos: [d * 0.34, ty + 0.055, d * 0.94], tgt: [0, ty, 0] };
+    }
+  }
+}
+let tween = null;
+function goPreset(name, instant = false) {
+  state.preset = name;
+  const p = presetPose(name);
+  const to = { pos: new THREE.Vector3(...p.pos), tgt: new THREE.Vector3(...p.tgt) };
+  if (instant) { camera.position.copy(to.pos); controls.target.copy(to.tgt); controls.update(); tween = null; }
+  else tween = { t0: performance.now(), dur: 900, from: { pos: camera.position.clone(), tgt: controls.target.clone() }, to };
+  applyLook();
+}
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+function setSection(mm) {
+  const dy = yOf(mm) - yOf(state.sectionMM);
+  state.sectionMM = mm;
+  sectionPlane.constant = -yOf(mm);          // keep y >= section (hilt side)
+  $('#sec-mm').textContent = mm;
+  $('#sec-text').textContent = mm < 60
+    ? 'Ogival thrusting point: the ribs converge as the blade narrows.'
+    : 'Pronounced midrib flanked by two secondary ribs, with narrow fullers between them (p. 4, Fig. 4).';
+  if (state.preset === 'section') {
+    if (tween) { tween.to.pos.y += dy; tween.to.tgt.y += dy; }       // retarget a running transition
+    else { camera.position.y += dy; controls.target.y += dy; controls.update(); }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Subtype switching                                                   */
+/* ------------------------------------------------------------------ */
+async function showSubtype(st) {
+  state.subtype = st;
+  $('#loading').hidden = false; $('#loading').textContent = `Loading subtype ${st}…`;
+  try {
+    const parts = await loadSubtype(st);
+    if (state.subtype !== st) return;                // a newer click won
+    if (current) root.remove(current.scene);
+    current = parts; root.add(parts.scene);
+    applyLook(); renderPlacard();
+    $('#loading').hidden = true;
+  } catch (e) {
+    $('#loading').textContent = `Could not load the model (${e.message || e}).`;
+  }
+  // warm the cache for the other subtypes
+  if (!TURNTABLE) for (const o of 'ABC') if (o !== st) setTimeout(() => loadSubtype(o), 1500);
+}
+
+/* ------------------------------------------------------------------ */
+/* UI wiring                                                           */
+/* ------------------------------------------------------------------ */
+function bindSeg(sel, attr, fn) {
+  const btns = [...document.querySelectorAll(`${sel} [data-${attr}]`)];
+  btns.forEach((b) => b.addEventListener('click', () => {
+    btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    haptic(); fn(b.dataset[attr]);
+  }));
+  return (v) => btns.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset[attr] === v)));
+}
+const markSubtype = bindSeg('#subtypes', 'subtype', showSubtype);
+bindSeg('#presets', 'preset', (p) => goPreset(p));
+bindSeg('#stages', 'stage', (s) => { state.stage = s; applyLook(); if (state.preset === 'full') goPreset('full'); });
+bindSeg('#modes', 'mode', (m) => { state.mode = m; applyLook(); });
+$('#sec-range').addEventListener('input', (e) => setSection(+e.target.value));
+
+const placard = $('#placard'), infoBtn = $('#info-toggle');
+const setPlacard = (open) => { placard.classList.toggle('collapsed', !open); infoBtn.setAttribute('aria-expanded', String(open)); infoBtn.textContent = open ? '✕ Placard' : 'ⓘ Placard'; };
+infoBtn.addEventListener('click', () => setPlacard(placard.classList.contains('collapsed')));
+setPlacard(!mobile.matches);
+mobile.addEventListener('change', (e) => setPlacard(!e.matches));
+
+/* ------------------------------------------------------------------ */
+/* AR: <model-viewer> (WebXR · Scene Viewer · Quick Look), lazy-loaded */
+/* ------------------------------------------------------------------ */
+let mvLoaded = null;
+async function openAR() {
+  haptic();
+  const modal = $('#ar-modal'); modal.hidden = false;
+  const note = $('#ar-note');
+  mvLoaded ||= import(MV_URL);
+  try { await mvLoaded; } catch { note.textContent = 'Could not load the AR component (offline?).'; return; }
+  const host = $('#mv-host');
+  host.innerHTML = '';
+  const mv = document.createElement('model-viewer');
+  Object.entries({
+    src: `assets/lchashen_sword_${state.subtype}.glb`,
+    alt: `Lchashen-type sword, subtype ${state.subtype}, at 1:1 scale`,
+    ar: '', 'ar-modes': 'webxr scene-viewer quick-look', 'ar-scale': 'fixed', 'ar-placement': 'floor',
+    'camera-controls': '', 'touch-action': 'pan-y', orientation: '0deg 90deg 0deg',   // lie flat on the desk
+    'shadow-intensity': '1', 'shadow-softness': '0.8', exposure: '1.05', 'environment-image': 'neutral',
+    'camera-orbit': '20deg 55deg auto', 'interaction-prompt': 'none',
+  }).forEach(([k, v]) => mv.setAttribute(k, v));
+  mv.innerHTML = '<button slot="ar-button" class="btn ar-go">Place on my desk</button>';
+  mv.addEventListener('load', () => {
+    if (!mv.canActivateAR) {
+      note.innerHTML = IN_TELEGRAM
+        ? 'Telegram’s in-app browser cannot start AR. <button class="btn" id="ar-ext">Open in browser</button>'
+        : 'AR is not available on this device. Open this page on an ARCore-capable Android phone (Chrome) or an iPhone/iPad (Safari) to place the sword on your desk at 52 cm, true scale.';
+      $('#ar-ext')?.addEventListener('click', () => {
+        const u = new URL(location.href); u.searchParams.set('ar', state.subtype);
+        tg.openLink(u.toString());
+      });
+    }
+  });
+  mv.addEventListener('ar-status', (e) => { if (e.detail.status === 'failed') note.textContent = 'AR session failed to start on this device.'; });
+  host.appendChild(mv);
+}
+$('#ar-open').addEventListener('click', openAR);
+$('#ar-close').addEventListener('click', () => { $('#ar-modal').hidden = true; $('#mv-host').innerHTML = ''; });
+
+/* ------------------------------------------------------------------ */
+/* Resize + render loop                                                */
+/* ------------------------------------------------------------------ */
+function resize() {
+  let w = innerWidth, h = innerHeight;
+  if (TURNTABLE) { w = +q.get('w') || 1080; h = +q.get('h') || 1350; document.documentElement.style.setProperty('--tt-h', h + 'px'); }
+  renderer.setSize(w, h, !TURNTABLE);
+  if (TURNTABLE) { canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; }
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', () => { resize(); if (state.preset === 'full' && !tween) goPreset('full', true); });
+resize();
+
+function frame(now) {
+  if (tween) {
+    const t = Math.min((now - tween.t0) / tween.dur, 1), k = ease(t);
+    camera.position.lerpVectors(tween.from.pos, tween.to.pos, k);
+    controls.target.lerpVectors(tween.from.tgt, tween.to.tgt, k);
+    if (t >= 1) tween = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------------ */
+/* Boot                                                                */
+/* ------------------------------------------------------------------ */
+setSection(state.sectionMM);
+markSubtype(state.subtype);
+goPreset('full', true);
+
+if (TURNTABLE) {
+  // Deterministic, UI-free render used by src/render_turntable.py:
+  // window.__frame(i, n) rotates the sword to 2π·i/n and renders once.
+  document.body.classList.add('turntable');
+  controls.enabled = false;
+  camera.fov = 24; camera.updateProjectionMatrix();
+  window.__ready = showSubtype(state.subtype).then(() => {
+    // frame: sword centred between the title (top) and the caption (bottom)
+    const fov = THREE.MathUtils.degToRad(camera.fov), visH = 0.72;
+    const d = visH / 2 / Math.tan(fov / 2);
+    controls.target.set(0, -0.172, 0);
+    camera.position.set(0, -0.172 + d * Math.sin(THREE.MathUtils.degToRad(4)), d);
+    camera.lookAt(controls.target);
+    return true;
+  });
+  window.__frame = (i, n) => {
+    root.rotation.y = (2 * Math.PI * i) / n + THREE.MathUtils.degToRad(-30);
+    renderer.render(scene, camera);
+    return true;
+  };
+} else {
+  const arParam = (q.get('ar') || '').toUpperCase();    // deep link from Telegram "Open in browser"
+  if (arParam && 'ABC'.includes(arParam)) { state.subtype = arParam; markSubtype(arParam); }
+  showSubtype(state.subtype);
+  requestAnimationFrame(frame);
+  if (arParam && 'ABC'.includes(arParam)) openAR();
+}
+</script>
+</body>
+</html>

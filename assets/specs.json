@@ -1,0 +1,90 @@
+{
+  "materials": {
+    "bronze": {
+      "hex": "#B88A44",
+      "metallic": 0.92,
+      "roughness": 0.26,
+      "density_g_cm3": 8.8
+    },
+    "wood_inlay": {
+      "hex": "#3E2716",
+      "metallic": 0.0,
+      "roughness": 0.78,
+      "density_g_cm3": 0.75
+    }
+  },
+  "subtypes": {
+    "A": {
+      "file": "assets/lchashen_sword_A.glb",
+      "size_mb": 4.58,
+      "triangles": {
+        "bronze": 178353,
+        "wood_inlay": 5606
+      },
+      "watertight": {
+        "bronze": true,
+        "wood_inlay": true
+      },
+      "length_mm": 520.0,
+      "max_width_mm": 45.3,
+      "blade_length_mm": 430.0,
+      "hilt_length_mm": 90.0,
+      "guard_width_mm": 45.0,
+      "pommel_diameter_mm": 36.0,
+      "bronze_volume_cm3": 72.18,
+      "bronze_mass_g": 635.0,
+      "wood_volume_cm3": 0.24,
+      "wood_mass_g": 0.2,
+      "balance_below_guard_mm": 42.7,
+      "com_from_tip_mm": 387.3
+    },
+    "B": {
+      "file": "assets/lchashen_sword_B.glb",
+      "size_mb": 3.58,
+      "triangles": {
+        "bronze": 136033,
+        "wood_inlay": 5606
+      },
+      "watertight": {
+        "bronze": true,
+        "wood_inlay": true
+      },
+      "length_mm": 520.0,
+      "max_width_mm": 47.0,
+      "blade_length_mm": 430.0,
+      "hilt_length_mm": 90.0,
+      "guard_width_mm": 45.0,
+      "pommel_diameter_mm": 36.0,
+      "bronze_volume_cm3": 72.97,
+      "bronze_mass_g": 642.0,
+      "wood_volume_cm3": 0.24,
+      "wood_mass_g": 0.2,
+      "balance_below_guard_mm": 41.2,
+      "com_from_tip_mm": 388.8
+    },
+    "C": {
+      "file": "assets/lchashen_sword_C.glb",
+      "size_mb": 4.61,
+      "triangles": {
+        "bronze": 176879,
+        "wood_inlay": 8310
+      },
+      "watertight": {
+        "bronze": true,
+        "wood_inlay": true
+      },
+      "length_mm": 520.0,
+      "max_width_mm": 45.3,
+      "blade_length_mm": 430.0,
+      "hilt_length_mm": 90.0,
+      "guard_width_mm": 45.0,
+      "pommel_diameter_mm": 36.0,
+      "bronze_volume_cm3": 68.88,
+      "bronze_mass_g": 606.0,
+      "wood_volume_cm3": 2.96,
+      "wood_mass_g": 2.2,
+      "balance_below_guard_mm": 47.5,
+      "com_from_tip_mm": 382.5
+    }
+  }
+}
