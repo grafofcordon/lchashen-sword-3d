@@ -13,6 +13,7 @@
  *   node src/render_turntable.cjs --subtype C --width 1080 --height 1920
  *   node src/render_turntable.cjs --offline-modules ./node_modules   # no CDN access
  *   node src/render_turntable.cjs --no-hdri          # procedural softbox studio instead of assets/studio.hdr
+ *   node src/render_turntable.cjs --no-plinth        # sword floating, without the slate display base
  *
  * Requires: playwright (npm i playwright && npx playwright install chromium), ffmpeg.
  */
@@ -36,6 +37,7 @@ const opt = {
   crf: +(args.crf || 17),
   out: path.resolve(args.out || path.join(ROOT, 'assets', 'turntable_360.mp4')),
   hdri: !args['no-hdri'],                // default: assets/studio.hdr (ships with the page)
+  plinth: !args['no-plinth'],            // default: on the slate display base
   gpu: !!args.gpu,                       // default: SwiftShader (works on any server)
   offlineModules: args['offline-modules'] ? path.resolve(args['offline-modules']) : null,
 };
@@ -73,7 +75,7 @@ function serve() {
     });
   }
 
-  const url = `${base}index.html?turntable=1&subtype=${opt.subtype}&w=${opt.width}&h=${opt.height}` + (opt.hdri ? '' : '&hdri=0');
+  const url = `${base}index.html?turntable=1&subtype=${opt.subtype}&w=${opt.width}&h=${opt.height}` + (opt.hdri ? '' : '&hdri=0') + (opt.plinth ? '' : '&plinth=0');
   await page.goto(url);
   await page.waitForFunction(() => window.__ready !== undefined, null, { timeout: 60000 });
   await page.evaluate(() => window.__ready);

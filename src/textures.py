@@ -21,16 +21,18 @@ Bronze atlas (2048 x 2048, non-tiling)
       * smooth, almost mirror-like cold-hammered cutting bevels with faint
         hammer facets,
       * punched herringbone ornament along the fullers (paper p. 4),
-      * patina: darker oxidised bronze (#4A3B24) in the fullers, the
+      * patina: dark bronze-brown (#33281C) with hints of mineral patina
+        (#3B3A2C) in the fullers, the
         herringbone punches, the U-shaped guard recess and the hilt crevices,
-        grading into burnished tin-bronze (#CFA052) on the raised midrib,
+        grading into hand-burnished, muted coppery tin-bronze
+        (#9C7444 ... #B08652, roughness 0.32-0.38) on the raised midrib,
         secondary ribs, cutting edges, collar, grip ribs and pommel rim.
 
     Maps: baseColor (sRGB), metallicRoughness (G = roughness, B = metalness,
     glTF layout) and a tangent-space normal map (glTF: +X right, +Y up).
 
 Oak (1024 x 1024, tiling, 40 mm repeat)
-    Dark aged oak (#3A2312): growth rings, open pores and the silvery
+    Dark aged oak (#2E1B0F), matte: growth rings, open pores and the silvery
     medullary-ray flecks typical of oak, as baseColor, roughness and normal.
 
 Everything is seeded, so the textures are reproducible.
@@ -51,10 +53,14 @@ SIDE_U = 36.0                     # side band centre (u = SIDE_U + thickness coo
 CAP_UP, CAP_U, CAP_DN = 560.0, 600.0, 640.0   # cap band centres (v = centre + thickness coord)
 WOOD_TILE_MM = 40.0
 
-BRONZE = "#B88A44"
-BURNISHED = "#CFA052"
-PATINA = "#4A3B24"
-OAK = "#3A2312"
+# Palette: 8-12 % Sn tin-bronze as excavated and conserved in the Armenian
+# Highland: deep, earthy, slightly coppery, never brass- or gold-yellow.
+BRONZE = "#94704A"          # general cast-and-polished surface
+BURNISHED = "#B08652"       # hand-burnished highlights (upper end) ...
+BURNISHED_LO = "#9C7444"    # ... varying down to this
+PATINA = "#33281C"          # oxidised crevices: dark bronze-brown
+MINERAL = "#3B3A2C"         # hints of natural mineral patina within it
+OAK = "#2E1B0F"
 
 
 def bronze_uv(x_mm: np.ndarray, zt_mm: np.ndarray) -> np.ndarray:
@@ -311,19 +317,26 @@ def bronze_maps(p, gs, size: int = 2048, seed: int = 7):
     bevel = np.clip(bevel, 0, 1)
 
     # ---- colour ---------------------------------------------------------
-    base, burn, pat = hex_lin(BRONZE), hex_lin(BURNISHED), hex_lin(PATINA)
+    base = hex_lin(BRONZE)
+    # burnish wanders between the two ends of the burnished range
+    t_burn = smoothstep(-1.2, 1.2, g.noise(6.0, 2.0))[..., None]
+    burn = hex_lin(BURNISHED_LO) + (hex_lin(BURNISHED) - hex_lin(BURNISHED_LO)) * t_burn
+    # patina: bronze-brown, with patches of greyish-olive mineral crust
+    t_min = (0.55 * smoothstep(0.3, 1.6, g.noise(2.5, 1.5)))[..., None]
+    pat = hex_lin(PATINA) + (hex_lin(MINERAL) - hex_lin(PATINA)) * t_min
     col = base[None, None] * (1 + 0.05 * mottle[..., None])
-    col = col + (burn - base)[None, None] * B[..., None]
-    col = col + (pat[None, None] - col) * P[..., None]
+    col = col + (burn - col) * B[..., None]
+    col = col + (pat - col) * P[..., None]
     col *= (1 - 0.35 * np.clip(pits * pit_weight * 4, 0, 1))[..., None]    # dark pit bottoms
     col *= (1 - 0.12 * np.clip(herring * 2, 0, 1))[..., None]
     base_rgb = lin_to_srgb8(col)
 
     # ---- roughness / metalness -----------------------------------------
     fb = front & (Z < crown + 1)
-    R = 0.28 + 0.035 * np.where(fb, g.noise(10, 0.05), g.noise(1.2, 1.2))   # polish streaks on the blade only
-    R = R * (1 - bevel) + bevel * (0.11 + 0.02 * g.noise(3, 0.5))  # mirror-like hammered edge
-    R = R - 0.08 * B
+    R = 0.41 + 0.03 * np.where(fb, g.noise(10, 0.05), g.noise(1.2, 1.2))   # polish streaks on the blade only
+    # hand-burnished ribs, rims and hammered edges: smoother, but not mirror
+    R = R * (1 - bevel) + bevel * (0.33 + 0.015 * g.noise(3, 0.5))
+    R = R * (1 - B) + B * (0.35 + 0.015 * g.noise(1.5, 0.3))
     R = R + 0.33 * P + 0.25 * np.clip(pits * pit_weight * 3, 0, 1)
     R = R + 0.06 * hilt
     R = np.clip(R, 0.06, 0.9)
@@ -366,11 +379,11 @@ def oak_maps(size: int = 1024, seed: int = 11):
     oak = hex_lin(OAK)
     col = oak[None, None] * (1.0 + 0.10 * fibre[..., None] - 0.38 * late[..., None])
     col = col * (1 - 0.45 * pores[..., None])
-    col = col + (hex_lin("#5A4128") - col) * (0.35 * rays[..., None])
+    col = col + (hex_lin("#4A3320") - col) * (0.30 * rays[..., None])
     col *= 1 + 0.06 * _periodic_noise(rng, n, 120, 120)[..., None]   # ageing blotches
     base = lin_to_srgb8(col)
 
-    R = np.clip(0.74 + 0.08 * late + 0.12 * pores - 0.18 * rays + 0.03 * fibre, 0.4, 0.95)
+    R = np.clip(0.82 + 0.06 * late + 0.10 * pores - 0.10 * rays + 0.03 * fibre, 0.6, 0.97)   # matte
     mr = np.dstack([np.full((n, n), 255, np.uint8), (R * 255 + 0.5).astype(np.uint8),
                     np.zeros((n, n), np.uint8)])
     texel = WOOD_TILE_MM / n

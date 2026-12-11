@@ -7,12 +7,12 @@ materials generated procedurally by src/textures.py:
 
     bronze       2048² baseColor / metallicRoughness / normal atlas:
                  cast micro-pitting, longitudinal polishing scratches,
-                 mirror-like cold-hammered bevels, punched herringbone,
-                 oxidised patina (#4A3B24) in the recesses and burnished
-                 tin-bronze (#CFA052) on the raised ribs, edges and rims,
+                 smoother cold-hammered bevels, punched herringbone,
+                 dark bronze-brown patina (#33281C, #3B3A2C) in the recesses,
+                 muted coppery burnish (#9C7444-#B08652) on ribs, edges, rims,
                  plus a per-vertex cavity term (COLOR_0) that darkens every
                  crevice of the hilt.
-    wood_inlay   1024² aged-oak baseColor / roughness / normal (#3A2312).
+    wood_inlay   1024² matte aged-oak baseColor / roughness / normal (#2E1B0F).
 
 Units are metres and the frame is glTF's Y-up: the sword stands on its point,
 blade axis = +Y, origin at the crown of the U-recess (the "guard"), blade
@@ -355,7 +355,8 @@ def main(argv=None):
     spec_path = a.out / "specs.json"
     specs = json.loads(spec_path.read_text()) if spec_path.exists() else {}
     specs["materials"] = {
-        "bronze": {"hex": BRONZE_HEX, "burnished_hex": tx.BURNISHED, "patina_hex": tx.PATINA,
+        "bronze": {"hex": BRONZE_HEX, "burnished_hex": [tx.BURNISHED_LO, tx.BURNISHED],
+                   "burnished_roughness": [0.32, 0.38], "patina_hex": [tx.PATINA, tx.MINERAL],
                    "textures": "2048x2048 baseColor / metallicRoughness / normal",
                    "density_g_cm3": BRONZE_DENSITY},
         "wood_inlay": {"hex": WOOD_HEX, "textures": "1024x1024 baseColor / roughness / normal",

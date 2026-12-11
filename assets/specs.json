@@ -1,14 +1,24 @@
 {
   "materials": {
     "bronze": {
-      "hex": "#B88A44",
-      "burnished_hex": "#CFA052",
-      "patina_hex": "#4A3B24",
+      "hex": "#94704A",
+      "burnished_hex": [
+        "#9C7444",
+        "#B08652"
+      ],
+      "burnished_roughness": [
+        0.32,
+        0.38
+      ],
+      "patina_hex": [
+        "#33281C",
+        "#3B3A2C"
+      ],
       "textures": "2048x2048 baseColor / metallicRoughness / normal",
       "density_g_cm3": 8.8
     },
     "wood_inlay": {
-      "hex": "#3A2312",
+      "hex": "#2E1B0F",
       "textures": "1024x1024 baseColor / roughness / normal",
       "density_g_cm3": 0.75
     }
@@ -16,7 +26,7 @@
   "subtypes": {
     "A": {
       "file": "assets/lchashen_sword_A.glb",
-      "size_mb": 8.21,
+      "size_mb": 8.11,
       "triangles": {
         "bronze": 178353,
         "wood_inlay": 5606
@@ -40,7 +50,7 @@
     },
     "B": {
       "file": "assets/lchashen_sword_B.glb",
-      "size_mb": 6.82,
+      "size_mb": 6.72,
       "triangles": {
         "bronze": 136033,
         "wood_inlay": 5606
@@ -64,7 +74,7 @@
     },
     "C": {
       "file": "assets/lchashen_sword_C.glb",
-      "size_mb": 8.19,
+      "size_mb": 8.09,
       "triangles": {
         "bronze": 176879,
         "wood_inlay": 8310

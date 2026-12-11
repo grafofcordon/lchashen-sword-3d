@@ -197,6 +197,9 @@
       <button class="chip" data-mode="wire" aria-pressed="false">Wire</button>
     </div>
   </div>
+  <div class="group glass"><span>Display</span>
+    <div class="row"><button class="chip" id="plinth-toggle" aria-pressed="true" title="Show or hide the slate display base">Plinth</button></div>
+  </div>
   <div class="group glass"><span>Augmented reality</span>
     <div class="row"><button class="btn" id="ar-open">View on Your Desk</button></div>
   </div>
@@ -390,9 +393,9 @@ const MAT = {
   wax: new THREE.MeshPhysicalMaterial({ color: 0x2a8ca0, roughness: 0.42, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.35, sheen: 0.4, sheenColor: 0x6fd3e0 }),
   waxSprue: new THREE.MeshPhysicalMaterial({ color: 0xd0679b, roughness: 0.45, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.4 }),
   clay: new THREE.MeshStandardMaterial({ color: 0xa3613f, roughness: 0.97, metalness: 0, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
-  rough: new THREE.MeshStandardMaterial({ color: 0x7a5630, roughness: 0.66, metalness: 0.82 }),
-  capBronze: new THREE.MeshBasicMaterial({ color: 0xf6d6a0, side: THREE.BackSide }),   // freshly cut metal
-  capWood: new THREE.MeshBasicMaterial({ color: 0x6a4524, side: THREE.BackSide }),
+  rough: new THREE.MeshStandardMaterial({ color: 0x5e4329, roughness: 0.7, metalness: 0.8 }),
+  capBronze: new THREE.MeshBasicMaterial({ color: 0xd4a77c, side: THREE.BackSide }),   // freshly cut tin-bronze
+  capWood: new THREE.MeshBasicMaterial({ color: 0x4a2c17, side: THREE.BackSide }),
   xBronze: xray(0xffb860), xWood: xray(0xff5a2a, 1.6), xSprue: xray(0xff6fb4, 0.9), xClay: xray(0xc77a4f, 0.5),
   wBronze: wire(0xe0b06a, 0.32), wWood: wire(0xff7a3d, 0.7), wSprue: wire(0xff8fc4, 0.4), wClay: wire(0xc77a4f, 0.12),
 };
@@ -533,7 +536,7 @@ function buildContactShadow() {
     group, depth,
     invalidate() { dirty = true; },
     update() {
-      if (!dirty) return;
+      if (!dirty || !group.visible) return;
       dirty = false;
       const bg = scene.background, alpha = renderer.getClearAlpha();
       scene.background = null; plinth.visible = false; plane.visible = false;
@@ -542,7 +545,7 @@ function buildContactShadow() {
       scene.overrideMaterial = null;
       blur(2.2); blur(0.9);
       renderer.setRenderTarget(null); renderer.setClearAlpha(alpha);
-      scene.background = bg; plinth.visible = true; plane.visible = true;
+      scene.background = bg; plinth.visible = state.plinth; plane.visible = true;
     },
   };
 }
@@ -604,7 +607,8 @@ function loadSubtype(st) {
 /* State + look                                                        */
 /* ------------------------------------------------------------------ */
 const mobile = matchMedia('(max-width: 760px)');
-const state = { subtype: (q.get('subtype') || 'A').toUpperCase(), stage: 'finished', mode: 'solid', preset: 'full', sectionMM: 230 };
+const state = { subtype: (q.get('subtype') || 'A').toUpperCase(), stage: 'finished', mode: 'solid', preset: 'full', sectionMM: 230,
+  plinth: q.get('plinth') !== '0' };
 if (!'ABC'.includes(state.subtype)) state.subtype = 'A';
 const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
@@ -636,6 +640,7 @@ function applyLook() {
 
 // Rest whatever is on show (sword, or wax + sprues + mould) on the slate.
 let liftY = 0;
+const exhibitCenter = new THREE.Vector3();
 function settleOnPlinth() {
   lay.position.y = 0; display.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(display.matrixWorld).invert();
@@ -646,16 +651,41 @@ function settleOnPlinth() {
     tmp.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     box.union(tmp);
   });
-  const y = box.isEmpty() ? 0 : plinthTop - box.min.y + 0.0003;
+  // on the plinth: rest on the slate; floating: centre the exhibit on the
+  // display origin, which is where the camera orbits
+  const y = box.isEmpty() ? 0
+    : state.plinth ? plinthTop - box.min.y + 0.0003 : -(box.min.y + box.max.y) / 2;
   lay.position.y = y; display.updateMatrixWorld(true);
+  const prevCenter = exhibitCenter.clone();
+  if (!box.isEmpty()) {
+    box.min.y += y; box.max.y += y;
+    exhibitCenter.copy(box.getCenter(new THREE.Vector3())).applyMatrix4(display.matrixWorld);
+  }
   updateSectionPlane();
-  const dy = (y - liftY) * display.scale.y; liftY = y;
-  if (dy && !TURNTABLE) {           // keep the camera on its subject
-    camera.position.y += dy; controls.target.y += dy;
-    if (tween) { tween.to.pos.y += dy; tween.to.tgt.y += dy; }
+  // keep the camera on its subject: follow the lift on the plinth, or the
+  // exhibit's centre when floating
+  const shift = state.plinth ? new THREE.Vector3(0, (y - liftY) * display.scale.y, 0)
+    : exhibitCenter.clone().sub(prevCenter);
+  liftY = y;
+  if (shift.lengthSq() > 0 && !TURNTABLE) {
+    camera.position.add(shift); controls.target.add(shift);
+    if (tween) { tween.to.pos.add(shift); tween.to.tgt.add(shift); }
   }
   contact.invalidate();
 }
+// Plinth on/off: with the slate hidden the exhibit floats, centred in the
+// orbit, and the camera may go all the way round, underneath included.
+function applyPlinth() {
+  plinth.visible = state.plinth;
+  contact.group.visible = state.plinth;
+  controls.maxPolarAngle = state.plinth ? THREE.MathUtils.degToRad(86) : Math.PI;
+  $('#plinth-toggle').setAttribute('aria-pressed', String(state.plinth));
+  const u = new URL(location.href);
+  if (state.plinth) u.searchParams.delete('plinth'); else u.searchParams.set('plinth', '0');
+  if (!TURNTABLE) history.replaceState(null, '', u);
+  settleOnPlinth();
+}
+
 // The section plane lives in the sword's frame (y >= cut, hilt side kept);
 // clipping planes are world-space, so map it through the display transform.
 const localSection = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -752,7 +782,7 @@ function presetPose(name) {
       if (portrait) {
         const el = 66, h = 0.74 + (casting ? 0.06 : 0), w = 0.30;
         const d = Math.max(h * Math.sin(THREE.MathUtils.degToRad(el)) / 2 / tanH, w / 2 / (tanH * aspect));
-        tgt = new THREE.Vector3(0, plinthTop, 0.035);
+        tgt = state.plinth ? new THREE.Vector3(0, plinthTop, 0.035) : exhibitCenter.clone();
         pos = orbit(tgt, d, el, 0);
       } else {
         // the desktop placard covers the left of the screen: frame the
@@ -761,7 +791,8 @@ function presetPose(name) {
         const el = 52, w = 0.76 + (casting ? 0.04 : 0), h = 0.36;
         const d = Math.max(w / 2 / (tanH * aspect * free), h / 2 / tanH);
         const shift = (1 - free) * d * tanH * aspect;     // half of the hidden width
-        tgt = new THREE.Vector3(-shift, plinthTop + 0.004, 0.02);
+        tgt = state.plinth ? new THREE.Vector3(-shift, plinthTop + 0.004, 0.02)
+          : exhibitCenter.clone().add(new THREE.Vector3(-shift, 0, 0));
         pos = orbit(tgt, d, el, 0);
       }
     }
@@ -828,6 +859,10 @@ const markSubtype = bindSeg('#subtypes', 'subtype', showSubtype);
 bindSeg('#presets', 'preset', (p) => goPreset(p));
 bindSeg('#stages', 'stage', (s) => { state.stage = s; applyLook(); if (state.preset === 'full') goPreset('full'); });
 bindSeg('#modes', 'mode', (m) => { state.mode = m; applyLook(); });
+$('#plinth-toggle').addEventListener('click', () => {
+  haptic(); state.plinth = !state.plinth; applyPlinth();
+  goPreset(state.preset);                    // re-frame around the (re)centred exhibit
+});
 $('#sec-range').addEventListener('input', (e) => setSection(+e.target.value));
 
 const placard = $('#placard'), infoBtn = $('#info-toggle');
@@ -917,6 +952,7 @@ function frame(now) {
 /* ------------------------------------------------------------------ */
 /* Boot                                                                */
 /* ------------------------------------------------------------------ */
+applyPlinth();
 setSection(state.sectionMM);
 markSubtype(state.subtype);
 goPreset('full', true);
@@ -932,7 +968,8 @@ if (TURNTABLE) {
     // diagonal (~0.75 m) fits the frame between the title and the caption
     const fov = THREE.MathUtils.degToRad(camera.fov);
     const d = 0.78 / 2 / (Math.tan(fov / 2) * camera.aspect);
-    controls.target.set(0, plinthTop - 0.03, 0);
+    if (state.plinth) controls.target.set(0, plinthTop - 0.03, 0);
+    else controls.target.copy(exhibitCenter);
     camera.position.copy(orbit(controls.target, d, 36, 0));
     camera.lookAt(controls.target);
     return true;
