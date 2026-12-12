@@ -22,6 +22,7 @@ Interactive 3D reconstruction of the **Late Bronze Age Lchashen-type sword**
 | `assets/preview.png` | Verification sheet: the model next to the paper's Fig. 4 at the same scale, plus cross-sections. |
 | `src/generate_sword.py` | Parametric CAD generator (build123d / OpenCascade) that writes STL and STEP files, the preview sheet and mass properties. |
 | `src/export_web.py` | Exports the GLBs. Normals are evaluated on the exact B-rep surfaces, so shading is clean. It also maps UVs into the texture atlas, bakes the cavity term and writes the textured GLB. |
+| `video_assets/` | Editorial video pack: archival figures from the paper, exhibition-style data charts and UI-free 3D camera clips. See its README. |
 | `src/textures.py` | Procedural texture generator (numpy / scipy / Pillow), seeded so the output is reproducible. |
 | `src/render_turntable.cjs` | Renders the turntable video with headless Chromium and ffmpeg. |
 
@@ -85,7 +86,7 @@ browser cannot start AR, so the AR dialog offers *Open in browser*, which deep-l
 **AR:** `<model-viewer>` loads on demand and places the sword lying flat at true scale, lit by the same studio HDRI. It uses WebXR or Scene Viewer
 on ARCore Android phones and Quick Look on iOS (model-viewer generates the USDZ from the GLB).
 
-URL parameters: `?subtype=B`, `?ar=C`, `?hdri=0` (use the procedural softbox studio instead of `assets/studio.hdr`), `?bloom=0`, `?plinth=0` (no display base).
+URL parameters: `?subtype=B`, `?ar=C`, `?hdri=0` (use the procedural softbox studio instead of `assets/studio.hdr`), `?bloom=0`, `?plinth=0` (no display base), `?finish=excavated` (the **Excavated** surface: a visualisation of the sword as excavated, with 3,400 years of patina).
 
 ## Rebuild the assets
 
