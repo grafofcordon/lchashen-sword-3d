@@ -89,6 +89,7 @@ CITE = {
     "text1": "(Semyan et al. 2026, §1)",
     "text2": "(Semyan et al. 2026, §2)",
     "3d":    "Digital reconstruction after Semyan et al. (2026)",
+    "period": "(Periodisation after Avetisyan et al. 1996; Project ArAGATS 1998 Preliminary Report, Table 1)",
 }
 REFERENCE = ("Semyan, I., Sargsyan, R., Soghomonyan, H., Chechushkov, I. & Vardanyan, B. (2026) "
              "‘Late Bronze Age Swords of the Lchashen-type: Typology, Technology, and Experimental "
@@ -120,10 +121,15 @@ class Para:
 
 SCRIPT: list[Para] = [
     Para("On the shores of Lake Sevan, in the Armenian Highland, lies the cemetery of Lchashen. "
-         "From Burial One came a long bronze sword, of a type made between the fifteenth and "
+         "It gives its name to the Lchashen–Metsamor culture, often associated with the proto-Armenians. "
+         "Following Avetisyan and colleagues, it emerged around fifteen hundred BC and lasted until about "
+         "eight hundred BC, when the region fell to the expanding kingdom of Urartu.",
+         [Shot("card", "culture", "Periodisation of southern Transcaucasia", "period", weight=1.6, zoom=1.02, focus=(0.5, 0.5)),
+          Shot("fig", "fig1_burial_plan", "Burial I, Lchashen: plan of the grave", "ctx", treat="ink", zoom=1.08, focus=(0.55, 0.45))],
+         say={"Lchashen–Metsamor": "Lchashen Metsamor"}),
+    Para("From Burial One came a long bronze sword, of a type made between the fifteenth and "
          "thirteenth centuries before our era.",
-         [Shot("fig", "fig1_burial_plan", "Burial I, Lchashen: plan of the grave", "ctx", treat="ink", zoom=1.08, focus=(0.55, 0.45)),
-          Shot("fig", "fig2_excavation", "Burial I during excavation", "ctx", zoom=1.10, focus=(0.45, 0.55))]),
+         [Shot("fig", "fig2_excavation", "Burial I during excavation", "ctx", zoom=1.10, focus=(0.45, 0.55))]),
     Para("In this period a sword was more than a tool. It demanded scarce metal, specialist casting "
          "and long training, and it marked a warrior elite.",
          [Shot("fig", "fig4_burial1_sword", "The sword from Burial I", "orig", treat="key", rotate=90, zoom=1.05, focus=(0.3, 0.5)),
@@ -417,25 +423,54 @@ def card(kind):
             d.text((x, y), f"{i}", font=font(HEAD_SERIF, 36), fill=BRONZE, anchor="ls")
             d.text((x + 70, y), s, font=font(HEAD_SERIF, 34), fill=INK, anchor="ls")
             y += 62
+    elif kind == "culture":
+        d.text((x, 200), "PERIODISATION  ·  SOUTHERN TRANSCAUCASIA", font=font(SANS_MED, 20), fill=BRONZE, anchor="ls")
+        d.text((x, 280), "The Lchashen–Metsamor culture", font=font(HEAD_SERIF, 60), fill=INK, anchor="ls")
+        d.text((x, 336), "c. 1500–800 BC, from the Late Bronze Age to the Urartian conquest",
+               font=font(HEAD_SERIF, 32), fill=MUTED, anchor="ls")
+        x0, x1, y0, y1 = 1900, 500, x, W - x            # years BC -> pixels (time runs left to right)
+        px = lambda yr: y0 + (x0 - yr) / (x0 - x1) * (y1 - y0)
+        rows = [  # (label, [(from, to, text, emphasis)])
+            ("Period", [(1900, 1500, "Middle Bronze Age", 0), (1500, 1150, "Late Bronze Age", 0),
+                        (1150, 800, "Early Iron Age", 0), (800, 500, "Middle Iron Age", 0)]),
+            ("Horizon", [(1500, 800, "Lchashen–Metsamor culture", 2), (800, 600, "Urartu", 1),
+                         (600, 500, "Achaemenid", 1)]),
+        ]
+        yy = 470
+        for label, bands in rows:
+            d.text((x, yy - 18), label.upper(), font=font(SANS_MED, 17), fill=MUTED, anchor="ls")
+            top, bot = yy, yy + 74
+            for a_, b_, txt, emph in bands:
+                xa, xb = px(a_) + 2, px(b_) - 2
+                fill = {0: (0x1E, 0x1F, 0x22), 1: (0x2A, 0x2E, 0x33), 2: (0x5C, 0x46, 0x2C)}[emph]
+                d.rectangle([xa, top, xb, bot], fill=fill, outline=BRONZE if emph == 2 else RULE, width=1)
+                size = 30 if emph == 2 else 26
+                while size > 14 and d.textlength(txt, font=font(HEAD_SERIF, size)) > xb - xa - 16:
+                    size -= 1
+                d.text(((xa + xb) / 2, (top + bot) / 2), txt, font=font(HEAD_SERIF, size), fill=INK, anchor="mm")
+            yy += 140
+        # sword bracket: 15th-13th centuries BC
+        sa, sb, sy = px(1500), px(1200), yy - 20
+        d.line([(sa, sy), (sb, sy)], fill=BRONZE, width=3)
+        for xx in (sa, sb):
+            d.line([(xx, sy - 10), (xx, sy + 10)], fill=BRONZE, width=2)
+        d.text((sa, sy + 44), "Lchashen-type swords, 15th–13th centuries BC", font=font(HEAD_SERIF, 28),
+               fill=INK, anchor="ls")
+        # axis
+        ay = yy + 70
+        d.line([(y0, ay), (y1, ay)], fill=RULE, width=1)
+        for yr in range(1900, 499, -100):
+            xx = px(yr)
+            d.line([(xx, ay), (xx, ay + 8)], fill=RULE, width=1)
+            d.text((xx, ay + 36), f"{yr}", font=font(SANS, 20), fill=MUTED, anchor="ms")
+        d.text((y1, ay + 70), "years BC", font=font(SANS, 18), fill=MUTED, anchor="rs")
     elif kind == "credits":
-        d.text((x, 230), "REFERENCE", font=font(SANS_MED, 20), fill=BRONZE, anchor="ls")
-        y = 300
+        d.text((x, 430), "REFERENCE", font=font(SANS_MED, 20), fill=BRONZE, anchor="ls")
+        y = 500
         for line in textwrap.wrap(REFERENCE, 96):
             d.text((x, y), line, font=font(CAP_SERIF, 36), fill=INK, anchor="ls")
             y += 52
         d.text((x, y + 10), "doi.org/10.1515/opar-2025-0093", font=font(CAP_SERIF_IT, 28), fill=MUTED, anchor="ls")
-        d.line([(x, y + 70), (x + 64, y + 70)], fill=RULE, width=1)
-        notes = [
-            "Figures 1–13 are reproduced from the article under CC BY 4.0. For display, line drawings are printed light on dark",
-            "and the white paper ground of Figures 4 and 6 is removed. Figure 2 photograph: HMA 4953; Vardanyan (2023).",
-            "Charts are redrawn from Table 1 and Figure 14. 3D reconstruction and renders: lchashen-sword-3d;",
-            "the excavated surface is an illustrative visualisation, not a scan.",
-            "Narration: synthetic voice (Microsoft Edge neural text-to-speech, en-GB-RyanNeural), script after the article.",
-        ]
-        y += 130
-        for n in notes:
-            d.text((x, y), n, font=font(SANS, 22), fill=MUTED, anchor="ls")
-            y += 38
     return im
 
 

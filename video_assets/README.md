@@ -15,26 +15,27 @@ Based on:
 
 ## Contents
 
-### `Lchashen_Sword_Documentary.mp4`: the finished film (3 min 9 s)
+### `Lchashen_Sword_Documentary.mp4`: the finished film (3 min 26 s)
 
-1920 × 1080, 30 fps, H.264 High `yuv420p`, AAC mono narration normalised to −16 LUFS, with an English soft-subtitle track. It runs from a title card through twelve narrated sections to a full reference card:
-1. Lake Sevan and Burial I
-2. Elite status
-3. Dimensions and blade
-4. Subtypes A–C
-5. Near Eastern parallels
-6. pXRF hilt/blade tin
-7. The nine-stage *chaîne opératoire*
-8. Integral versus cast-on hilt, and the seventh casting attempt
-9. Bronze-tool finishing
-10. The 30 fencing bouts
-11. Tactical reading
-12. Limits and conclusion
+1920 × 1080, 30 fps, H.264 High `yuv420p`, AAC mono narration normalised to −16 LUFS, with an English soft-subtitle track. It runs from a title card through thirteen narrated sections to a full reference card:
+1. Lake Sevan and the Lchashen–Metsamor culture (c. 1500–800 BC, periodisation after Avetisyan et al. 1996), shown on a timeline plate
+2. Burial I
+3. Elite status
+4. Dimensions and blade
+5. Subtypes A–C
+6. Near Eastern parallels
+7. pXRF hilt/blade tin
+8. The nine-stage *chaîne opératoire*
+9. Integral versus cast-on hilt, and the seventh casting attempt
+10. Bronze-tool finishing
+11. The 30 fencing bouts
+12. Tactical reading
+13. Limits and conclusion
 
 - **`narration.mp3`** and **`narration.srt`** are the voice-over and its subtitles on the same timeline as the film, so they line up when laid against it.
-- **Voice:** a synthetic voice, edge-tts `en-GB-RyanNeural` at −5 % rate. The script (414 words) is written from the article and is in `src/assemble_documentary.py`.
+- **Voice:** a synthetic voice, edge-tts `en-GB-RyanNeural` at −5 % rate. The script (454 words) is written from the article and is in `src/assemble_documentary.py`.
 - **Captions:** every figure, photograph, drawing and chart from the paper carries a Harvard citation in the lower left, in Liberation Serif.
-- **Figures on the slate:** line drawings (Figs. 1 and 3) are printed light on the slate ground. The white paper behind Figs. 4 and 6 is removed. Other photographs are shown unaltered. The end card states these changes, as CC BY requires.
+- **Figures on the slate:** line drawings (Figs. 1 and 3) are printed light on the slate ground. The white paper behind Figs. 4 and 6 is removed. Other photographs are shown unaltered. The end card carries only the article reference; this README records these display changes, which CC BY asks to be indicated.
 - **Editing:** shots are cut to the measured length of the narration, with 0.5 s cross-dissolves and linear Ken Burns moves. There are no burned-in subtitles.
 
 ### `figures/`: archival figures from the paper
