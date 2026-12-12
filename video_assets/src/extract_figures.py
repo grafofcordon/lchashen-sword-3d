@@ -33,6 +33,7 @@ FIGURES = [
     ("fig3_typology", 5, 0, "Figure 3", "Lchashen-type swords and subtypes A-C, including the Burial I specimen. Source: 1-2: Vardanyan 2023; 3-6: Petrosyan 2018."),
     ("fig4_burial1_sword", 6, 0, "Figure 4", "Sword from Burial I. Source: HMA 2007/2; Vardanyan (2023)."),
     ("fig5_replica", 6, 1, "Figure 5", "Experimental reconstruction of the Lchashen-type sword, using the Burial I specimen as the principal formal reference."),
+    ("fig6_blade_wax", 7, 0, "Figure 6", "Wax model of the sword blade (experimental reconstruction)."),
     ("fig7_wax_model", 11, 0, "Figure 7", "Single-piece sword wax model (experimental reconstruction)."),
     ("fig8_raw_cast", 12, 0, "Figure 8", "Single-piece cast sword (experimental reconstruction)."),
     ("fig9_hammering", 12, 1, "Figure 9", "Cold hammering of the blade edge (experimental reconstruction)."),
@@ -40,6 +41,7 @@ FIGURES = [
     ("fig11_spear", 15, 0, "Figure 11", "Sword versus spear. Fencers: A. Lavrov and I. Semyan."),
     ("fig12_buckler", 15, 1, "Figure 12", "Sword-and-buckler versus axe-and-buckler. Fencers: A. Lavrov and I. Semyan."),
     ("fig13_shield", 16, 0, "Figure 13", "Sword-and-shield versus axe-and-shield. Fencers: A. Lavrov and I. Semyan."),
+    ("fig14_results", 17, 0, "Figure 14", "Results of controlled fencing experiments (10 bouts per matchup)."),
 ]
 
 

@@ -23,7 +23,7 @@ Interactive 3D reconstruction of the **Late Bronze Age Lchashen-type sword**
 | `assets/preview.png` | Verification sheet: the model next to the paper's Fig. 4 at the same scale, plus cross-sections. |
 | `src/generate_sword.py` | Parametric CAD generator (build123d / OpenCascade) that writes STL and STEP files, the preview sheet and mass properties. |
 | `src/export_web.py` | Exports the GLBs. Normals are evaluated on the exact B-rep surfaces, so shading is clean. It also maps UVs into the texture atlas, bakes the cavity term and writes the textured GLB. |
-| `video_assets/` | Editorial video pack: archival figures from the paper, exhibition-style data charts and UI-free 3D camera clips. See its README. |
+| `video_assets/` | Editorial video pack: archival figures from the paper, exhibition-style data charts, UI-free 3D camera clips and the finished English and Russian documentaries with narration and subtitles. See its README. |
 | `src/textures.py` | Procedural texture generator (numpy / scipy / Pillow), seeded so the output is reproducible. |
 | `src/render_turntable.cjs` | Renders the turntable video with headless Chromium and ffmpeg. |
 
@@ -158,4 +158,22 @@ To regenerate them, or split another subtype, run `python3 src/generate_sword.py
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 * The 3D model is an independent parametric reconstruction. It was not produced or endorsed by the authors.
 * Studio HDRI `assets/studio.hdr`: "Studio Small 09" from [Poly Haven](https://polyhaven.com/a/studio_small_09) (CC0).
-* Libraries: three.js, model-viewer, build123d / OpenCascade, trimesh, numpy / scipy / Pillow.
+* Paper figures in `video_assets/figures/` and the data in the charts and films are from the same article (CC BY 4.0).
+  Per-figure sources (Vardanyan 2023, Petrosyan 2018, History Museum of Armenia) are in `video_assets/figures/CREDITS.md`.
+  In the films, line drawings are shown light on dark and the white paper ground of Figs. 4 and 6 is removed.
+* The Lchashen–Metsamor periodisation in the films follows Avetisyan et al. (1996), as tabulated in the Project ArAGATS
+  1998 preliminary report (Table 1); the timeline is redrawn, not reproduced.
+* Film narration is synthetic speech from Microsoft's online text-to-speech service via the open-source `edge-tts`
+  client (voices en-GB-RyanNeural and ru-RU-DmitryNeural).
+* Libraries loaded by the page from jsDelivr (not bundled): three.js r169 (MIT) and model-viewer 4.0.0 (Apache-2.0).
+  The Telegram Mini App script is loaded from telegram.org.
+* Build tools (not bundled): build123d (Apache-2.0) / OpenCascade (LGPL-2.1), trimesh (MIT), numpy / scipy (BSD),
+  Pillow (MIT-CMU), matplotlib, Playwright (Apache-2.0), ffmpeg.
+* Typefaces used only to render charts and video frames (no font files are bundled): Caladea (Apache-2.0),
+  Inter (OFL-1.1), Liberation Serif (OFL-1.1) and DejaVu (Bitstream Vera licence).
+
+### Privacy
+
+The page has no analytics, cookies or local storage, and sends nothing anywhere. A visit fetches code only from
+jsDelivr (three.js, and model-viewer when AR opens) and from telegram.org (the Mini App script), so those hosts
+see the visitor's IP address, as with any CDN.
