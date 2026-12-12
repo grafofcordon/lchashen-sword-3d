@@ -3,7 +3,8 @@
 Assemble the short documentary on Semyan et al. (2026) from the video pack.
 
     python3 video_assets/src/assemble_documentary.py            # full build
-    python3 video_assets/src/assemble_documentary.py --stills   # contact frames only (no video encode)
+    python3 video_assets/src/assemble_documentary.py --lang ru  # Russian film (documentary_ru.py)
+    python3 video_assets/src/assemble_documentary.py --stills DIR   # review frames only (no video encode)
 
 Pipeline
   1. Narration: each sentence of SCRIPT is synthesised with edge-tts
@@ -36,6 +37,7 @@ import shutil
 import subprocess
 import tempfile
 import textwrap
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -235,14 +237,16 @@ def synthesise(work):
             say = spoken(s, para.say)
             f = cache / (hashlib.sha1(f"{VOICE}|{RATE}|{say}".encode()).hexdigest()[:16] + ".mp3")
             if not f.exists() or f.stat().st_size == 0:
-                for attempt in range(4):
+                for attempt in range(10):          # the service drops connections intermittently
                     try:
                         asyncio.run(_tts(say, f))
-                        break
+                        if f.stat().st_size:
+                            break
                     except Exception as e:  # noqa: BLE001 - network hiccups
-                        if attempt == 3:
+                        if attempt == 9:
                             raise
-                        print("  tts retry:", e)
+                        print(f"  tts retry {attempt + 1}: {type(e).__name__}")
+                    time.sleep(2 + 2 * attempt)
             clips.append((s, trim(decode(f))))
         out.append(clips)
     return out
@@ -336,7 +340,7 @@ def prepare(shot):
     """Load a figure/chart/card as an RGB image on the slate ground."""
     if shot.kind == "card":
         return card(shot.src)
-    path = (CHARTS_BARE if shot.kind == "chart" else FIG) / f"{shot.src}.png"
+    path = (CHARTS_BARE / f"{shot.src}{CHART_SUFFIX}.png") if shot.kind == "chart" else FIG / f"{shot.src}.png"
     im = Image.open(path).convert("RGB")
     if shot.rotate:
         im = im.rotate(shot.rotate, expand=True, resample=Image.BICUBIC)
@@ -380,82 +384,108 @@ def caption_layer(shot):
     return lay
 
 
+CARDS = {   # on-screen text of the cards; documentary_ru.CARDS has the same shape
+    "title": {
+        "kicker": "LATE BRONZE AGE  ·  ARMENIAN HIGHLAND  ·  15TH–13TH CENTURIES BCE",
+        "title": "The Lchashen-type Sword",
+        "dek": "Typology, technology and an experimental reconstruction of use",
+        "by": "After Semyan, Sargsyan, Soghomonyan, Chechushkov & Vardanyan (2026),",
+        "journal": "Open Archaeology 12(1)",
+    },
+    "culture": {
+        "kicker": "PERIODISATION  ·  SOUTHERN TRANSCAUCASIA",
+        "title": "The Lchashen–Metsamor culture",
+        "dek": "c. 1500–800 BC, from the Late Bronze Age to the Urartian conquest",
+        "rows": [("Period", [(1900, 1500, "Middle Bronze Age", 0), (1500, 1150, "Late Bronze Age", 0),
+                             (1150, 800, "Early Iron Age", 0), (800, 500, "Middle Iron Age", 0)]),
+                 ("Horizon", [(1500, 800, "Lchashen–Metsamor culture", 2), (800, 600, "Urartu", 1),
+                              (600, 500, "Achaemenid", 1)])],
+        "swords": "Lchashen-type swords, 15th–13th centuries BC",
+        "axis": "years BC",
+    },
+    "parallels": {
+        "kicker": "COMPARANDA",
+        "title": "A recessed blade–hilt junction across the Greater Near East",
+        "rows": [("Northern Iran", "Marlik · Khurvin · Talesh"),
+                 ("North-western Iran", "Hasanlu Tepe"),
+                 ("Western Iran", "Godin Tepe"),
+                 ("South-western Iran", "Haft Tappeh"),
+                 ("Armenian Highland", "Lchashen · Karashamb"),
+                 ("Eastern Anatolia", ""),
+                 ("South-eastern Arabia", "")],
+    },
+    "stages": {
+        "kicker": "CHAÎNE OPÉRATOIRE",
+        "title": "Nine stages of production",
+        "steps": ["Design of form and proportions", "Wax model", "Clay mould (40 % clay, 50 % quartz sand, 10 % ash)",
+                  "Casting (c. 8–12 % tin bronze)", "Sprue removal, cleaning, straightening",
+                  "Finishing: edge hammering, grinding, polishing", "Sharpening",
+                  "Decoration: chisel-cut ornament", "Organic parts: wooden hilt inlays"],
+    },
+    "credits": {"kicker": "REFERENCE"},
+}
+LICENCE = ""
+
+
+def text_fit(d, xy, text, names, size, fill, max_w=W - 2 * 168, min_size=14, **kw):
+    """Draw text, stepping the size down until it fits max_w."""
+    while size > min_size and d.textlength(text, font=font(names, size)) > max_w:
+        size -= 1
+    d.text(xy, text, font=font(names, size), fill=fill, **kw)
+
+
 def card(kind):
     im = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
     x = 168
+    t = CARDS.get(kind, {})
     if kind == "title":
-        d.text((x, 360), "LATE BRONZE AGE  ·  ARMENIAN HIGHLAND  ·  15TH–13TH CENTURIES BCE",
-               font=font(SANS_MED, 22), fill=BRONZE, anchor="ls")
-        d.text((x, 480), "The Lchashen-type Sword", font=font(HEAD_SERIF, 104), fill=INK, anchor="ls")
-        d.text((x, 560), "Typology, technology and an experimental reconstruction of use",
-               font=font(HEAD_SERIF, 38), fill=MUTED, anchor="ls")
+        text_fit(d, (x, 360), t["kicker"], SANS_MED, 22, BRONZE, anchor="ls")
+        text_fit(d, (x, 480), t["title"], HEAD_SERIF, 104, INK, anchor="ls")
+        text_fit(d, (x, 560), t["dek"], HEAD_SERIF, 38, MUTED, anchor="ls")
         d.line([(x, 640), (x + 64, 640)], fill=RULE, width=1)
-        d.text((x, 690), "After Semyan, Sargsyan, Soghomonyan, Chechushkov & Vardanyan (2026),",
-               font=font(CAP_SERIF, 26), fill=INK, anchor="ls")
-        d.text((x, 728), "Open Archaeology 12(1)", font=font(CAP_SERIF_IT, 26), fill=INK, anchor="ls")
+        text_fit(d, (x, 690), t["by"], CAP_SERIF, 26, INK, anchor="ls")
+        text_fit(d, (x, 728), t["journal"], CAP_SERIF_IT, 26, INK, anchor="ls")
     elif kind == "parallels":
-        d.text((x, 250), "COMPARANDA", font=font(SANS_MED, 20), fill=BRONZE, anchor="ls")
-        d.text((x, 330), "A recessed blade–hilt junction across the Greater Near East",
-               font=font(HEAD_SERIF, 54), fill=INK, anchor="ls")
-        rows = [("Northern Iran", "Marlik · Khurvin · Talesh"),
-                ("North-western Iran", "Hasanlu Tepe"),
-                ("Western Iran", "Godin Tepe"),
-                ("South-western Iran", "Haft Tappeh"),
-                ("Armenian Highland", "Lchashen · Karashamb"),
-                ("Eastern Anatolia", ""),
-                ("South-eastern Arabia", "")]
+        text_fit(d, (x, 250), t["kicker"], SANS_MED, 20, BRONZE, anchor="ls")
+        text_fit(d, (x, 330), t["title"], HEAD_SERIF, 54, INK, anchor="ls")
         y = 440
-        for region, sites in rows:
-            d.text((x, y), region, font=font(SANS, 27), fill=MUTED, anchor="ls")
-            d.text((x + 420, y), sites, font=font(HEAD_SERIF, 34), fill=INK, anchor="ls")
+        for region, sites in t["rows"]:
+            text_fit(d, (x, y), region, SANS, 27, MUTED, max_w=400, anchor="ls")
+            text_fit(d, (x + 420, y), sites, HEAD_SERIF, 34, INK, max_w=W - 2 * x - 420, anchor="ls")
             d.line([(x, y + 22), (W - x, y + 22)], fill=RULE, width=1)
             y += 66
     elif kind == "stages":
-        d.text((x, 200), "CHAÎNE OPÉRATOIRE", font=font(SANS_MED, 20), fill=BRONZE, anchor="ls")
-        d.text((x, 280), "Nine stages of production", font=font(HEAD_SERIF, 56), fill=INK, anchor="ls")
-        steps = ["Design of form and proportions", "Wax model", "Clay mould (40 % clay, 50 % quartz sand, 10 % ash)",
-                 "Casting (c. 8–12 % tin bronze)", "Sprue removal, cleaning, straightening",
-                 "Finishing: edge hammering, grinding, polishing", "Sharpening",
-                 "Decoration: chisel-cut ornament", "Organic parts: wooden hilt inlays"]
+        text_fit(d, (x, 200), t["kicker"], SANS_MED, 20, BRONZE, anchor="ls")
+        text_fit(d, (x, 280), t["title"], HEAD_SERIF, 56, INK, anchor="ls")
         y = 380
-        for i, s in enumerate(steps, 1):
+        for i, s in enumerate(t["steps"], 1):
             d.text((x, y), f"{i}", font=font(HEAD_SERIF, 36), fill=BRONZE, anchor="ls")
-            d.text((x + 70, y), s, font=font(HEAD_SERIF, 34), fill=INK, anchor="ls")
+            text_fit(d, (x + 70, y), s, HEAD_SERIF, 34, INK, max_w=W - 2 * x - 70, anchor="ls")
             y += 62
     elif kind == "culture":
-        d.text((x, 200), "PERIODISATION  ·  SOUTHERN TRANSCAUCASIA", font=font(SANS_MED, 20), fill=BRONZE, anchor="ls")
-        d.text((x, 280), "The Lchashen–Metsamor culture", font=font(HEAD_SERIF, 60), fill=INK, anchor="ls")
-        d.text((x, 336), "c. 1500–800 BC, from the Late Bronze Age to the Urartian conquest",
-               font=font(HEAD_SERIF, 32), fill=MUTED, anchor="ls")
+        text_fit(d, (x, 200), t["kicker"], SANS_MED, 20, BRONZE, anchor="ls")
+        text_fit(d, (x, 280), t["title"], HEAD_SERIF, 60, INK, anchor="ls")
+        text_fit(d, (x, 336), t["dek"], HEAD_SERIF, 32, MUTED, anchor="ls")
         x0, x1, y0, y1 = 1900, 500, x, W - x            # years BC -> pixels (time runs left to right)
         px = lambda yr: y0 + (x0 - yr) / (x0 - x1) * (y1 - y0)
-        rows = [  # (label, [(from, to, text, emphasis)])
-            ("Period", [(1900, 1500, "Middle Bronze Age", 0), (1500, 1150, "Late Bronze Age", 0),
-                        (1150, 800, "Early Iron Age", 0), (800, 500, "Middle Iron Age", 0)]),
-            ("Horizon", [(1500, 800, "Lchashen–Metsamor culture", 2), (800, 600, "Urartu", 1),
-                         (600, 500, "Achaemenid", 1)]),
-        ]
         yy = 470
-        for label, bands in rows:
+        for label, bands in t["rows"]:                  # (label, [(from, to, text, emphasis)])
             d.text((x, yy - 18), label.upper(), font=font(SANS_MED, 17), fill=MUTED, anchor="ls")
             top, bot = yy, yy + 74
             for a_, b_, txt, emph in bands:
                 xa, xb = px(a_) + 2, px(b_) - 2
                 fill = {0: (0x1E, 0x1F, 0x22), 1: (0x2A, 0x2E, 0x33), 2: (0x5C, 0x46, 0x2C)}[emph]
                 d.rectangle([xa, top, xb, bot], fill=fill, outline=BRONZE if emph == 2 else RULE, width=1)
-                size = 30 if emph == 2 else 26
-                while size > 14 and d.textlength(txt, font=font(HEAD_SERIF, size)) > xb - xa - 16:
-                    size -= 1
-                d.text(((xa + xb) / 2, (top + bot) / 2), txt, font=font(HEAD_SERIF, size), fill=INK, anchor="mm")
+                text_fit(d, ((xa + xb) / 2, (top + bot) / 2), txt, HEAD_SERIF, 30 if emph == 2 else 26, INK,
+                         max_w=xb - xa - 16, anchor="mm")
             yy += 140
         # sword bracket: 15th-13th centuries BC
         sa, sb, sy = px(1500), px(1200), yy - 20
         d.line([(sa, sy), (sb, sy)], fill=BRONZE, width=3)
         for xx in (sa, sb):
             d.line([(xx, sy - 10), (xx, sy + 10)], fill=BRONZE, width=2)
-        d.text((sa, sy + 44), "Lchashen-type swords, 15th–13th centuries BC", font=font(HEAD_SERIF, 28),
-               fill=INK, anchor="ls")
+        text_fit(d, (sa, sy + 44), t["swords"], HEAD_SERIF, 28, INK, anchor="ls")
         # axis
         ay = yy + 70
         d.line([(y0, ay), (y1, ay)], fill=RULE, width=1)
@@ -463,14 +493,17 @@ def card(kind):
             xx = px(yr)
             d.line([(xx, ay), (xx, ay + 8)], fill=RULE, width=1)
             d.text((xx, ay + 36), f"{yr}", font=font(SANS, 20), fill=MUTED, anchor="ms")
-        d.text((y1, ay + 70), "years BC", font=font(SANS, 18), fill=MUTED, anchor="rs")
+        d.text((y1, ay + 70), t["axis"], font=font(SANS, 18), fill=MUTED, anchor="rs")
     elif kind == "credits":
-        d.text((x, 430), "REFERENCE", font=font(SANS_MED, 20), fill=BRONZE, anchor="ls")
-        y = 500
-        for line in textwrap.wrap(REFERENCE, 96):
-            d.text((x, y), line, font=font(CAP_SERIF, 36), fill=INK, anchor="ls")
-            y += 52
+        lines = textwrap.wrap(REFERENCE, 96 if LANG == "en" else 90)
+        y = 500 - (len(lines) - 3) * 26
+        text_fit(d, (x, y - 70), t["kicker"], SANS_MED, 20, BRONZE, anchor="ls")
+        for line in lines:
+            text_fit(d, (x, y), line, CAP_SERIF, 36 if LANG == "en" else 32, INK, anchor="ls")
+            y += 52 if LANG == "en" else 48
         d.text((x, y + 10), "doi.org/10.1515/opar-2025-0093", font=font(CAP_SERIF_IT, 28), fill=MUTED, anchor="ls")
+        if LICENCE:
+            text_fit(d, (x, y + 60), LICENCE, CAP_SERIF, 26, MUTED, anchor="ls")
     return im
 
 
@@ -564,17 +597,42 @@ def loudnorm(src, dst, extra):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-af", af, *extra, str(dst)], check=True)
 
 
+def use_language(lang):
+    """Swap every word on screen and in the voice for another language; the picture stays the same."""
+    global LANG, VOICE, OUT_MP4, OUT_MP3, OUT_SRT, CITE, REFERENCE, LICENCE, CARDS, SCRIPT, CHART_SUFFIX
+    global CAP_SERIF, CAP_SERIF_IT, HEAD_SERIF, META
+    LANG = lang
+    if lang == "en":
+        return
+    import dataclasses
+    import importlib
+    loc = importlib.import_module(f"documentary_{lang}")
+    assert len(loc.NARRATION) == len(SCRIPT) and [len(t) for t in loc.TITLES] == [len(p.shots) for p in SCRIPT], \
+        "localisation must have one paragraph per paragraph and one title per shot"
+    SCRIPT = [dataclasses.replace(p, text=text, say=say,
+                                  shots=[dataclasses.replace(sh, title=tt) for sh, tt in zip(p.shots, titles)])
+              for p, (text, say), titles in zip(SCRIPT, loc.NARRATION, loc.TITLES)]
+    VOICE, CITE, REFERENCE, LICENCE, CARDS = loc.VOICE, loc.CITE, loc.REFERENCE, loc.LICENCE, loc.CARDS
+    OUT_MP4 = ROOT / f"Lchashen_Sword_Documentary_{lang.upper()}.mp4"
+    OUT_MP3, OUT_SRT = ROOT / f"narration_{lang}.mp3", ROOT / f"narration_{lang}.srt"
+    CHART_SUFFIX = f"_{lang}"
+    CAP_SERIF = CAP_SERIF_IT = HEAD_SERIF = ["DejaVuSerif.ttf", "LiberationSerif-Regular.ttf"]   # full Cyrillic
+    META = loc.META
+
+
 def main():
     global CHARTS_BARE
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--work", type=Path, default=None, help="cache/work dir (default: a temp dir)")
     ap.add_argument("--stills", type=Path, default=None, help="write first/middle frame of each still shot here and stop")
+    ap.add_argument("--lang", default="en", choices=["en", "ru"], help="narration, captions and cards (default en)")
     a = ap.parse_args()
+    use_language(a.lang)
     work = a.work or Path(tempfile.mkdtemp(prefix="doc_"))
     work.mkdir(parents=True, exist_ok=True)
 
     CHARTS_BARE = work / "charts_bare"            # same plates without their footer: the caption takes its place
-    subprocess.run(["python3", str(Path(__file__).with_name("make_charts.py")), "--bare", "--out", str(CHARTS_BARE)],
+    subprocess.run(["python3", str(Path(__file__).with_name("make_charts.py")), "--bare", "--lang", LANG, "--out", str(CHARTS_BARE)],
                    check=True, capture_output=True)
 
     print("narration: synthesising", sum(len(sentences(p.text)) for p in SCRIPT), "sentences …")
@@ -632,12 +690,14 @@ def main():
 
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(OUT_MP3), "-i", str(OUT_SRT),
                     "-map", "0:v", "-map", "1:a", "-map", "2:s", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                    "-ar", "48000", "-c:s", "mov_text", "-metadata:s:s:0", "language=eng",
-                    "-metadata:s:a:0", "language=eng", "-metadata", "title=The Lchashen-type Sword",
+                    "-ar", "48000", "-c:s", "mov_text", "-metadata:s:s:0", f"language={META['iso']}",
+                    "-metadata:s:a:0", f"language={META['iso']}", "-metadata", f"title={META['title']}",
                     "-t", f"{total_f / FPS:.3f}", "-movflags", "+faststart", str(OUT_MP4)], check=True)
     print("->", OUT_MP4, "|", OUT_MP3.name, "|", OUT_SRT.name)
 
 
 CHARTS_BARE = CHARTS
+LANG, CHART_SUFFIX = "en", ""
+META = {"iso": "eng", "title": "The Lchashen-type Sword"}
 if __name__ == "__main__":
     main()

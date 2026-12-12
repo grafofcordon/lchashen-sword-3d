@@ -38,6 +38,15 @@ Based on:
 - **Figures on the slate:** line drawings (Figs. 1 and 3) are printed light on the slate ground. The white paper behind Figs. 4 and 6 is removed. Other photographs are shown unaltered. The end card carries only the article reference; this README records these display changes, which CC BY asks to be indicated.
 - **Editing:** shots are cut to the measured length of the narration, with 0.5 s cross-dissolves and linear Ken Burns moves. There are no burned-in subtitles.
 
+### `Lchashen_Sword_Documentary_RU.mp4`: Russian version
+
+The same picture and shot order as the English film, with every word localised. The Russian narration runs longer, so the film runs longer too (about 3 min 57 s).
+- **Voice:** edge-tts `ru-RU-DmitryNeural` at −5 % rate. The script is written in Russian archaeological terminology (оловянистая бронза, литьё по выплавляемой восковой модели, наливная рукоять, контролируемые фехтовальные поединки) and lives in `src/documentary_ru.py`.
+- **Audio and subtitles:** `narration_ru.mp3` and `narration_ru.srt` sit on the film's timeline; the SRT is also embedded as an optional Russian subtitle track.
+- **Text:** captions, cards and the reference card are set in DejaVu Serif. Citations keep the Latin author names (e.g. `(Vardanyan 2023; цит. по Semyan et al. 2026, рис. 1–2)`).
+- **Subtypes:** given as А, Б, В, following Russian typological convention; the paper's A, B, C.
+- **Charts:** `charts/chart_metallurgy_ru.png` and `charts/chart_combat_ru.png`, with decimal commas.
+
 ### `figures/`: archival figures from the paper
 
 | File | Paper | Shows |
@@ -117,7 +126,8 @@ SSL_CERT_FILE=… HTTPS_PROXY=… python3 video_assets/src/assemble_documentary.
 
 - **`assemble_documentary.py`** needs ffmpeg, Pillow, numpy and `pip install edge-tts`, plus network access to `speech.platform.bing.com`. Narration is cached per sentence in `--work`, so a rebuild with an unchanged script works offline. `--stills DIR` writes review frames instead of video.
 - **`extract_figures.py`** needs poppler-utils (`pdfimages`) and Pillow. The article PDF is not stored in the repo; download it from the DOI above.
-- **`make_charts.py`** needs matplotlib. `--bare --out DIR` drops the footer; the documentary uses that version and adds its own citation.
+- **`make_charts.py`** needs matplotlib. `--bare --out DIR` drops the footer; the documentary uses that version and adds its own citation. `--lang ru` writes the Russian plates.
+- **`assemble_documentary.py --lang ru`** builds the Russian film from `src/documentary_ru.py`. The Russian voice sometimes drops connections; the script retries each sentence up to ten times.
 - **`render_clips.cjs`** needs Playwright (Chromium) and ffmpeg. It accepts:
   - `--only clip2` (render one clip)
   - `--stills DIR` (five review stills per segment instead of video)
