@@ -5,6 +5,7 @@ panel: matte warm charcoal ground, parchment type, muted tin-bronze and
 oxidised-slate marks, serif headings, 0.6 pt hairlines, no grid, no shadows.
 
     python3 video_assets/src/make_charts.py        # -> video_assets/charts/*.png (1920x1080)
+    python3 video_assets/src/make_charts.py --bare --out DIR   # no footer (the documentary adds its own citation)
 
 Data: Semyan et al. 2026, Open Archaeology 12(1): 20250093, Table 1 (pXRF,
 wt%) and Figure 14 (10 controlled bouts per pairing).  CC BY 4.0.
@@ -24,6 +25,9 @@ BG, INK, MUTED = "#141517", "#EAE3D2", "#9C968A"
 BRONZE, SLATE, RULE = "#A87F4D", "#5A626A", "#6B675F"
 SOURCE = ("Source: Semyan et al. 2026, Late Bronze Age Swords of the Lchashen-type, "
           "Open Archaeology 12(1): 20250093 · CC BY 4.0")
+
+
+BARE = False
 
 
 def first_font(*names):
@@ -51,8 +55,9 @@ def plate(title: str, kicker: str, dek: str):
              fontweight="medium", va="bottom")
     fig.text(0.07, 0.80, title, fontsize=44, family=SERIF, color=INK, va="bottom")
     fig.text(0.07, 0.755, dek, fontsize=17, color=MUTED, family=SANS, va="top", linespacing=1.45)
-    fig.add_artist(plt.Line2D([0.07, 0.93], [0.075, 0.075], color=RULE, lw=0.6))
-    fig.text(0.07, 0.045, SOURCE, fontsize=12, color=MUTED, va="center")
+    if not BARE:
+        fig.add_artist(plt.Line2D([0.07, 0.93], [0.075, 0.075], color=RULE, lw=0.6))
+        fig.text(0.07, 0.045, SOURCE, fontsize=12, color=MUTED, va="center")
     return fig
 
 
@@ -160,6 +165,12 @@ def chart_combat():
 
 
 if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--bare", action="store_true", help="omit the footer rule and source line")
+    a = ap.parse_args()
+    OUT, BARE = a.out, a.bare
     OUT.mkdir(parents=True, exist_ok=True)
     chart_metallurgy()
     chart_combat()
