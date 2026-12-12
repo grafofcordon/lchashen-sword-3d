@@ -15,6 +15,28 @@ Based on:
 
 ## Contents
 
+### `Lchashen_Sword_Documentary.mp4`: the finished film (3 min 9 s)
+
+1920 × 1080, 30 fps, H.264 High `yuv420p`, AAC mono narration normalised to −16 LUFS, with an English soft-subtitle track. It runs from a title card through twelve narrated sections to a full reference card:
+1. Lake Sevan and Burial I
+2. Elite status
+3. Dimensions and blade
+4. Subtypes A–C
+5. Near Eastern parallels
+6. pXRF hilt/blade tin
+7. The nine-stage *chaîne opératoire*
+8. Integral versus cast-on hilt, and the seventh casting attempt
+9. Bronze-tool finishing
+10. The 30 fencing bouts
+11. Tactical reading
+12. Limits and conclusion
+
+- **`narration.mp3`** and **`narration.srt`** are the voice-over and its subtitles on the same timeline as the film, so they line up when laid against it.
+- **Voice:** a synthetic voice, edge-tts `en-GB-RyanNeural` at −5 % rate. The script (414 words) is written from the article and is in `src/assemble_documentary.py`.
+- **Captions:** every figure, photograph, drawing and chart from the paper carries a Harvard citation in the lower left, in Liberation Serif.
+- **Figures on the slate:** line drawings (Figs. 1 and 3) are printed light on the slate ground. The white paper behind Figs. 4 and 6 is removed. Other photographs are shown unaltered. The end card states these changes, as CC BY requires.
+- **Editing:** shots are cut to the measured length of the narration, with 0.5 s cross-dissolves and linear Ken Burns moves. There are no burned-in subtitles.
+
 ### `figures/`: archival figures from the paper
 
 | File | Paper | Shows |
@@ -24,6 +46,7 @@ Based on:
 | `fig3_typology.png` | Fig. 3, p. 5 | Subtypes A–C, line drawings |
 | `fig4_burial1_sword.png` | Fig. 4, p. 6 | The Burial I sword |
 | `fig5_replica.png` | Fig. 5, p. 6 | Experimental bronze reconstruction |
+| `fig6_blade_wax.png` | Fig. 6, p. 7 | Wax model of the blade |
 | `fig7_wax_model.png` | Fig. 7, p. 11 | Single-piece wax model |
 | `fig8_raw_cast.png` | Fig. 8, p. 12 | Raw casting |
 | `fig9_hammering.png` | Fig. 9, p. 12 | Cold hammering of the edge |
@@ -31,6 +54,7 @@ Based on:
 | `fig11_spear.png` | Fig. 11, p. 15 | Sword versus spear |
 | `fig12_buckler.png` | Fig. 12, p. 15 | Sword-and-buckler versus axe-and-buckler |
 | `fig13_shield.png` | Fig. 13, p. 16 | Sword-and-shield versus axe-and-shield |
+| `fig14_results.png` | Fig. 14, p. 17 | Results of the fencing trials (the paper's bar chart) |
 
 The figures are the PDF's own embedded rasters, extracted losslessly at their native 300 ppi (no upscaling, sharpening or grading). The only change is trimming white page margins from the two line drawings. That means the resolution is what the journal published: for example, Fig. 4 is 237 × 1562 px. For full-frame 4K shots use slow pans across the image rather than scaling it up.
 
@@ -86,8 +110,13 @@ python3 video_assets/src/make_charts.py
 node video_assets/src/render_clips.cjs
 ```
 
+```bash
+SSL_CERT_FILE=… HTTPS_PROXY=… python3 video_assets/src/assemble_documentary.py --work /tmp/doc   # proxy variables only if your network needs them
+```
+
+- **`assemble_documentary.py`** needs ffmpeg, Pillow, numpy and `pip install edge-tts`, plus network access to `speech.platform.bing.com`. Narration is cached per sentence in `--work`, so a rebuild with an unchanged script works offline. `--stills DIR` writes review frames instead of video.
 - **`extract_figures.py`** needs poppler-utils (`pdfimages`) and Pillow. The article PDF is not stored in the repo; download it from the DOI above.
-- **`make_charts.py`** needs matplotlib.
+- **`make_charts.py`** needs matplotlib. `--bare --out DIR` drops the footer; the documentary uses that version and adds its own citation.
 - **`render_clips.cjs`** needs Playwright (Chromium) and ffmpeg. It accepts:
   - `--only clip2` (render one clip)
   - `--stills DIR` (five review stills per segment instead of video)

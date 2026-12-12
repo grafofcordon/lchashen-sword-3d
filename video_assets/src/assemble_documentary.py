@@ -180,7 +180,8 @@ SCRIPT: list[Para] = [
           Shot("fig", "fig5_replica", "Experimental reconstruction", "exp", zoom=1.08, focus=(0.6, 0.5))]),
     Para("One replica and two fencers set clear limits. Yet the evidence places the Armenian Highland "
          "not at the margins, but within the warrior networks of the Late Bronze Age.",
-         [Shot("clip", "clip1_excavated_reveal.mp4", "Burial I sword, excavated condition: digital reconstruction", "3d", start=2.0, maxlen=8)]),
+         [Shot("fig", "fig4_burial1_sword", "The sword from Burial I", "orig", treat="key", rotate=90, zoom=1.06, focus=(0.6, 0.5)),
+          Shot("clip", "clip1_excavated_reveal.mp4", "Burial I sword, excavated condition: digital reconstruction", "3d", weight=1.4, start=2.0, maxlen=8)]),
 ]
 TITLE_SECONDS, CREDITS_SECONDS = 6.0, 12.0
 
@@ -269,7 +270,9 @@ def split_slot(shots, total_f):
                 alloc[i] = remaining - acc if k == len(free) - 1 else int(round(remaining * shots[i].weight / wsum))
                 acc += alloc[i]
             break
-    if remaining < 0 or min(alloc) <= XF:
+    if sum(alloc) != total_f:
+        raise SystemExit(f"slot of {total_f} frames is longer than its capped clips allow: {alloc}")
+    if min(alloc) <= XF:
         raise SystemExit(f"slot too short for its shots: {alloc}")
     return alloc
 
@@ -311,7 +314,8 @@ def cue_split(text, t0, t1, limit=84):
     cues, a = [], t0
     for p in parts:
         b = a + (t1 - t0) * len(p) / total
-        cues.append((a, b, "\n".join(textwrap.wrap(p, 46))))
+        width = 46 if len(p) <= 46 else max(24, (len(p) + 1) // 2 + 4)   # balanced two-line cues
+        cues.append((a, b, "\n".join(textwrap.wrap(p, width))))
         a = b
     return cues
 
@@ -589,7 +593,7 @@ def main():
     video = work / "video.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(chain), "-map", prev,
                     "-frames:v", str(total_f), "-r", str(FPS), "-c:v", "libx264", "-profile:v", "high",
-                    "-preset", "slow", "-crf", "17", "-g", "60", "-pix_fmt", "yuv420p", str(video)], check=True)
+                    "-preset", "slow", "-crf", "21", "-g", "60", "-pix_fmt", "yuv420p", str(video)], check=True)
 
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(OUT_MP3), "-i", str(OUT_SRT),
                     "-map", "0:v", "-map", "1:a", "-map", "2:s", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
