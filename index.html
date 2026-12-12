@@ -198,7 +198,8 @@
     </div>
   </div>
   <div class="group glass"><span>Display</span>
-    <div class="row"><button class="chip" id="plinth-toggle" aria-pressed="true" title="Show or hide the slate display base">Plinth</button></div>
+    <div class="row"><button class="chip" id="plinth-toggle" aria-pressed="true" title="Show or hide the slate display base">Plinth</button>
+      <button class="chip" id="finish-toggle" aria-pressed="false" title="Newly finished bronze, or the excavated artifact with 3,400 years of patina">Excavated</button></div>
   </div>
   <div class="group glass"><span>Augmented reality</span>
     <div class="row"><button class="btn" id="ar-open">View on Your Desk</button></div>
@@ -551,6 +552,71 @@ function buildContactShadow() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Surface state: newly finished  <->  excavated artifact (Burial I)   */
+/* A shader layer over the PBR textures: 3,400 years in the ground     */
+/* turn the hilt to a near-black brown crust with warm coppery         */
+/* exposures, the blade to satin grey-olive tarnished metal, and leave */
+/* green copper salts deep in the crevices (cf. Fig. 4 of the paper).  */
+/* AGE.value runs 0 (new) ... 1 (excavated).                           */
+/* ------------------------------------------------------------------ */
+const AGE = { value: 0 };
+const AGE_NOISE = `
+  float ageHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float ageNoise(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(ageHash(i), ageHash(i + vec3(1,0,0)), f.x), mix(ageHash(i + vec3(0,1,0)), ageHash(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(ageHash(i + vec3(0,0,1)), ageHash(i + vec3(1,0,1)), f.x), mix(ageHash(i + vec3(0,1,1)), ageHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+  }
+  float ageFbm(vec3 p) { float a = 0.5, s = 0.0; for (int k = 0; k < 4; k++) { s += a * ageNoise(p); p *= 2.03; a *= 0.5; } return s; }
+`;
+function ageBronze(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uAge = AGE;
+    sh.vertexShader = 'varying vec3 vAgePos;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n  vAgePos = position;');
+    sh.fragmentShader = 'uniform float uAge;\nvarying vec3 vAgePos;\n' + AGE_NOISE + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float cav = 0.0;
+        #ifdef USE_COLOR
+          cav = clamp((1.0 - vColor.r) / 0.9, 0.0, 1.0);                       // baked crevice term
+        #endif
+        float n1 = ageFbm(vAgePos * 45.0), n2 = ageFbm(vAgePos * 300.0 + 3.1), n3 = ageFbm(vAgePos * 80.0 + 5.0);
+        float onBlade = smoothstep(0.0, -0.012, vAgePos.y);                   // the blade lies at y < 0
+        float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        // satin, grey-olive tarnished metal (blade) and near-black brown crust (hilt, crevices)
+        vec3 metalT = mix(vec3(0.16, 0.13, 0.085), vec3(0.10, 0.085, 0.06), n1);
+        vec3 crustD = mix(vec3(0.020, 0.014, 0.009), vec3(0.045, 0.034, 0.020), n1);
+        float crustMask = smoothstep(0.35, 0.65, clamp(mix(0.78, 0.22, onBlade) + (n1 - 0.5) * 0.9 + cav * 0.8, 0.0, 1.0));
+        vec3 aged = mix(metalT, crustD, crustMask);
+        // warm coppery-brown exposures on the hilt's high points, green copper salts deep in crevices
+        float expo = (1.0 - onBlade) * smoothstep(0.62, 0.75, n3) * (1.0 - cav);
+        aged = mix(aged, vec3(0.20, 0.075, 0.03), 0.7 * expo);
+        aged = mix(aged, vec3(0.06, 0.09, 0.05), 0.8 * smoothstep(0.35, 0.8, cav) * smoothstep(0.45, 0.7, n2));
+        aged *= (0.88 + 0.24 * n2) * mix(1.0, clamp(lum / 0.17, 0.5, 1.4), 0.5);   // keep the cast relief detail
+        float agedMetal = clamp((1.0 - crustMask) * 0.8 + 0.6 * expo, 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, aged, uAge);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, mix(0.85, 0.46, agedMetal), uAge);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, mix(0.15, 0.8, agedMetal), uAge);`);
+  };
+  mat.customProgramCacheKey = () => 'aged-bronze';
+}
+// the oak of an excavated hilt survives only as dark mineralised traces
+function ageWood(mat) { mat.userData.baseColor = mat.color.clone(); }
+function applyFinish() {
+  AGE.value = state.excavated ? 1 : 0;
+  for (const p of Object.values(loadedParts)) {
+    const w = p.finished.wood;
+    if (w) w.color.copy(w.userData.baseColor).multiplyScalar(1 - 0.7 * AGE.value);
+  }
+  const b = $('#finish-toggle');
+  if (b) b.setAttribute('aria-pressed', String(state.excavated));
+  contact.invalidate();
+}
+const loadedParts = {};
+
+/* ------------------------------------------------------------------ */
 /* Model loading                                                       */
 /* ------------------------------------------------------------------ */
 // display  (scene child; yaws the whole exhibit: plinth + sword)
@@ -591,12 +657,14 @@ function loadSubtype(st) {
         if (!mesh) continue;
         parts.finished[name] = mesh.material;
         mesh.material.envMapIntensity = name === 'bronze' ? 1.0 : 0.7;
+        if (name === 'bronze') ageBronze(mesh.material); else ageWood(mesh.material);
         for (const k of ['map', 'metalnessMap', 'normalMap']) {       // crisp at grazing angles
           if (mesh.material[k]) mesh.material[k].anisotropy = renderer.capabilities.getMaxAnisotropy();
         }
         const c = new THREE.Mesh(mesh.geometry, cap); c.visible = false; c.renderOrder = -1;
         mesh.add(c); parts.caps.push(c);
       }
+      loadedParts[st] = parts; applyFinish();
       return parts;
     });
   }
@@ -608,7 +676,7 @@ function loadSubtype(st) {
 /* ------------------------------------------------------------------ */
 const mobile = matchMedia('(max-width: 760px)');
 const state = { subtype: (q.get('subtype') || 'A').toUpperCase(), stage: 'finished', mode: 'solid', preset: 'full', sectionMM: 230,
-  plinth: q.get('plinth') !== '0' };
+  plinth: q.get('plinth') !== '0', excavated: q.get('finish') === 'excavated' };
 if (!'ABC'.includes(state.subtype)) state.subtype = 'A';
 const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
@@ -739,6 +807,7 @@ function renderPlacard() {
     rows.push(['Oak inlays', `${s.wood_mass_g.toFixed(1)} g`]);
     rows.push(['Balance point', `${s.balance_below_guard_mm.toFixed(0)} mm below the guard`]);
   }
+  rows.push(['Surface', state.excavated ? 'Excavated artifact: patina visualisation' : 'Newly finished (reconstruction)']);
   rows.push(['Lighting', hdriLoaded ? 'Studio HDRI (Poly Haven “Studio Small 09”, CC0) + spots' : 'Softbox studio + spots']);
   $('#pl-specs').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 }
@@ -859,6 +928,12 @@ const markSubtype = bindSeg('#subtypes', 'subtype', showSubtype);
 bindSeg('#presets', 'preset', (p) => goPreset(p));
 bindSeg('#stages', 'stage', (s) => { state.stage = s; applyLook(); if (state.preset === 'full') goPreset('full'); });
 bindSeg('#modes', 'mode', (m) => { state.mode = m; applyLook(); });
+$('#finish-toggle').addEventListener('click', () => {
+  haptic(); state.excavated = !state.excavated; applyFinish(); renderPlacard();
+  const u = new URL(location.href);
+  if (state.excavated) u.searchParams.set('finish', 'excavated'); else u.searchParams.delete('finish');
+  history.replaceState(null, '', u);
+});
 $('#plinth-toggle').addEventListener('click', () => {
   haptic(); state.plinth = !state.plinth; applyPlinth();
   goPreset(state.preset);                    // re-frame around the (re)centred exhibit
@@ -953,6 +1028,7 @@ function frame(now) {
 /* Boot                                                                */
 /* ------------------------------------------------------------------ */
 applyPlinth();
+applyFinish();
 setSection(state.sectionMM);
 markSubtype(state.subtype);
 goPreset('full', true);
@@ -979,6 +1055,16 @@ if (TURNTABLE) {
     display.updateMatrixWorld(true);
     draw();
     return true;
+  };
+  // Scripted camera work for the video pack (video_assets/src/render_clips.cjs)
+  window.__cine = {
+    THREE, scene, camera, renderer, display, lay, root, state, AGE, exhibitCenter, bloom, MAT,
+    local: (x, y, z) => W(x, y, z),
+    setStage: (s) => { state.stage = s; applyLook(); },
+    setSubtype: (st) => showSubtype(st),
+    preload: (list) => Promise.all(list.map((st) => loadSubtype(st))),
+    setExcavated: (on) => { state.excavated = on; applyFinish(); },
+    draw,
   };
 } else {
   const arParam = (q.get('ar') || '').toUpperCase();    // deep link from Telegram "Open in browser"
