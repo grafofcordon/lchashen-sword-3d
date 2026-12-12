@@ -5,3 +5,16 @@ output/
 __pycache__/
 node_modules/
 .DS_Store
+
+# local environments, secrets and caches
+.env
+.env.*
+.venv/
+venv/
+*.pyc
+.pytest_cache/
+*.log
+Thumbs.db
+
+# source PDFs (download from the DOI; not redistributed here)
+*.pdf

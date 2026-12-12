@@ -677,7 +677,8 @@ function loadSubtype(st) {
 const mobile = matchMedia('(max-width: 760px)');
 const state = { subtype: (q.get('subtype') || 'A').toUpperCase(), stage: 'finished', mode: 'solid', preset: 'full', sectionMM: 230,
   plinth: q.get('plinth') !== '0', excavated: q.get('finish') === 'excavated' };
-if (!'ABC'.includes(state.subtype)) state.subtype = 'A';
+const SUBTYPE_IDS = ['A', 'B', 'C'];                     // exact match: 'ABC'.includes() would accept 'AB'
+if (!SUBTYPE_IDS.includes(state.subtype)) state.subtype = 'A';
 const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 function applyLook() {
@@ -992,9 +993,13 @@ $('#ar-close').addEventListener('click', () => { $('#ar-modal').hidden = true; $
 /* ------------------------------------------------------------------ */
 /* Resize + render loop                                                */
 /* ------------------------------------------------------------------ */
+function clampPx(v, fallback) {                // turntable size from the URL: whole pixels, 64-4096
+  const n = Math.round(+v);
+  return Number.isFinite(n) && n > 0 ? Math.min(4096, Math.max(64, n)) : fallback;
+}
 function resize() {
   let w = innerWidth, h = innerHeight;
-  if (TURNTABLE) { w = +q.get('w') || 1080; h = +q.get('h') || 1350; document.documentElement.style.setProperty('--tt-h', h + 'px'); }
+  if (TURNTABLE) { w = clampPx(q.get('w'), 1080); h = clampPx(q.get('h'), 1350); document.documentElement.style.setProperty('--tt-h', h + 'px'); }
   renderer.setSize(w, h, !TURNTABLE);
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
   if (TURNTABLE) { canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; }
@@ -1068,10 +1073,10 @@ if (TURNTABLE) {
   };
 } else {
   const arParam = (q.get('ar') || '').toUpperCase();    // deep link from Telegram "Open in browser"
-  if (arParam && 'ABC'.includes(arParam)) { state.subtype = arParam; markSubtype(arParam); }
+  if (SUBTYPE_IDS.includes(arParam)) { state.subtype = arParam; markSubtype(arParam); }
   showSubtype(state.subtype);
   requestAnimationFrame(frame);
-  if (arParam && 'ABC'.includes(arParam)) openAR();
+  if (SUBTYPE_IDS.includes(arParam)) openAR();
 }
 </script>
 </body>
